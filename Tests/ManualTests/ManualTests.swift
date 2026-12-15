@@ -365,6 +365,12 @@ final class ManualAnswerTests: XCTestCase {
         XCTAssertEqual(ManualAnswerer.check(#"{"answer": "Yes [3].", "citations": [1]}"#, sourceCount: 2).failure, .unknownSources([3]))
         XCTAssertEqual(ManualAnswerer.check(#"```json {"answer": "Yes [2].", "citations": [2]} ```"#, sourceCount: 2).success?.citations, [2])
     }
+
+    func testStepsLoseTheirOwnNumbers() {
+        let text = #"{"answer": "Use the menu [1].", "steps": ["1. Press the MENU button. [1]", "Step 2: Choose [Crop]. [1]", "3) Press OK.", "- Shoot.", "1.5 stops is the step size. [1]", "Press OK."], "citations": [1], "unsure": false}"#
+        XCTAssertEqual(ManualAnswerer.check(text, sourceCount: 1).success?.steps,
+                       ["Press the MENU button. [1]", "Choose [Crop]. [1]", "Press OK.", "Shoot.", "1.5 stops is the step size. [1]", "Press OK."])
+    }
 }
 
 final class ManualTestQuestionTests: XCTestCase {
