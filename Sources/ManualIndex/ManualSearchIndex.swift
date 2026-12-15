@@ -155,7 +155,7 @@ public struct Embedder: Sendable {
 /// plus a full-text index (FTS5) that is exact on menu names. Search mixes
 /// the two; with no embedding model, keyword search alone still works.
 public actor ManualSearchIndex {
-    public static let schemaVersion = "2"
+    public static let schemaVersion = "3"
 
     private let db: SQLiteDB
     /// FTS5 where this Mac's SQLite has it (macOS does), FTS4 otherwise.

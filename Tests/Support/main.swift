@@ -64,6 +64,7 @@ await runTest("ManualReadingTests.testBodyComesFromTheFileOrItsFirstPages") { Ma
 await runTest("ManualReadingTests.testPrintedPageNumbersAndHeadings") { ManualReadingTests().testPrintedPageNumbersAndHeadings() }
 await runTest("ManualReadingTests.testChunksStayOnTheirPageAndKeepTheHeading") { ManualReadingTests().testChunksStayOnTheirPageAndKeepTheHeading() }
 await runTest("ManualReadingTests.testButtonIconsAreMarked") { ManualReadingTests().testButtonIconsAreMarked() }
+await runTest("ManualReadingTests.testLoneLettersOutsideBodyFontAreIcons") { ManualReadingTests().testLoneLettersOutsideBodyFontAreIcons() }
 await runTest("ManualReadingTests.testKeywordQueryKeepsMenuNamesWhole") { ManualReadingTests().testKeywordQueryKeepsMenuNamesWhole() }
 await runTest("ManualSearchTests.testKeywordSearchIsExactAndLimitedToTheBody") { try await ManualSearchTests().testKeywordSearchIsExactAndLimitedToTheBody() }
 await runTest("ManualSearchTests.testMeaningSearchFindsWhatKeywordsMiss") { try await ManualSearchTests().testMeaningSearchFindsWhatKeywordsMiss() }
@@ -81,5 +82,5 @@ await runTest("ManualDownloadTests.testAPDFIsSavedUnderTheBodyName") { try await
 await runTest("ManualDownloadTests.testBadDownloadsAreRefused") { await ManualDownloadTests().testBadDownloadsAreRefused() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 74 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 75 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

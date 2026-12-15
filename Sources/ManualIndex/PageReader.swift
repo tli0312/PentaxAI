@@ -40,8 +40,10 @@ public enum PageReader {
             runs.append(page.map(fontRuns) ?? [])
             labels.append(page?.label)
         }
-        let icons = IconFonts.find(in: runs.flatMap { $0 })
-        return build(raw: runs.map { IconFonts.text(of: $0, icons: icons) }, labels: labels)
+        let all = runs.flatMap { $0 }
+        let icons = IconFonts.find(in: all)
+        let body = IconFonts.bodyFont(in: all)
+        return build(raw: runs.map { IconFonts.text(of: $0, icons: icons, body: body) }, labels: labels)
     }
 
     /// A page's text in runs of one font each.
@@ -164,6 +166,9 @@ public struct FontRun: Sendable, Equatable {
 /// such as "press E". Those fonts are found by how they're used: nearly
 /// every run is one to three characters long, and not just digits (page
 /// numbers can sit in a font of their own). Their runs become "[icon]".
+/// Some manuals share the icon font with labels and page numbers, so it
+/// fails that test; there a lone letter in any font but the body text's
+/// counts as an icon too, since a real letter would sit inside a word.
 public enum IconFonts {
     public static let marker = "[icon]"
 
@@ -189,15 +194,28 @@ public enum IconFonts {
         return icons
     }
 
+    /// The font of the body text: the one with the most characters.
+    public static func bodyFont(in runs: [FontRun]) -> String? {
+        var characters: [String: Int] = [:]
+        for run in runs where !run.font.isEmpty {
+            characters[baseName(run.font), default: 0] += run.text.filter { !$0.isWhitespace }.count
+        }
+        return characters.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }?.key
+    }
+
     /// A page's text with icon runs marked. Bullets and other symbols in an
     /// icon font are left as they are; only letters and digits stand for a
-    /// button.
-    public static func text(of runs: [FontRun], icons: Set<String>) -> String {
+    /// button. With the body font known, a lone letter in another font is
+    /// marked as well.
+    public static func text(of runs: [FontRun], icons: Set<String>, body: String? = nil) -> String {
         var out = ""
         for run in runs {
             let visible = run.text.filter { !$0.isWhitespace }
-            if icons.contains(baseName(run.font)), !visible.isEmpty,
-               visible.contains(where: { $0.isLetter || $0.isNumber }) {
+            let font = baseName(run.font)
+            let iconFont = icons.contains(font) && visible.contains(where: { $0.isLetter || $0.isNumber })
+            let loneLetter = body != nil && !run.font.isEmpty && font != body
+                && visible.count == 1 && visible.first!.isLetter
+            if iconFont || loneLetter {
                 // Keep the spaces and line breaks around the icon.
                 let leading = run.text.prefix { $0.isWhitespace }
                 let trailing = String(run.text.reversed().prefix { $0.isWhitespace }.reversed())
