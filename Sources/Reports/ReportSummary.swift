@@ -35,27 +35,40 @@ public struct ReportSummary: Codable, Sendable, Equatable {
     }
 
     /// The JSON schema sent with the request, when the server passes it on.
-    public static let schema: JSONValue = [
+    public static let schema: JSONValue = schemaFor(.quick)
+
+    /// The schema for a quick summary or an in-depth explanation.
+    public static func schemaFor(_ depth: ReportDepth) -> JSONValue {
+        let explanation: JSONValue = depth == .careful
+            ? ["type": "string", "description": "Up to eight sentences: what the numbers mean for this camera, how they compare with earlier runs, and what limits the result."]
+            : ["type": "string", "description": "Up to three sentences: what the numbers mean for this camera."]
+        return [
         "type": "object",
         "additionalProperties": false,
         "required": ["headline", "explanation", "next_step", "confidence", "numbers_cited"],
         "properties": [
             "headline": ["type": "string", "description": "One sentence: the result in plain words."],
-            "explanation": ["type": "string", "description": "Up to three sentences: what the numbers mean for this camera."],
+            "explanation": explanation,
             "next_step": ["type": ["string", "null"], "description": "One sentence suggesting what to do next, or null."],
             "confidence": ["type": "string", "enum": ["high", "medium", "low"]],
             "numbers_cited": ["type": "array", "items": ["type": "number"],
                               "description": "Every number used in the text above, copied from the input."],
         ],
-    ]
+        ]
+    }
 
     /// The same, said in words, for servers that don't pass the schema on.
-    public static let schemaInWords = """
-    Reply with one JSON object and nothing else, with exactly these keys:
-    "headline" (string, one sentence), "explanation" (string, up to three sentences),
-    "next_step" (string with one sentence, or null), "confidence" ("high", "medium" or "low"),
-    "numbers_cited" (array of every number you used, copied from the input).
-    """
+    public static let schemaInWords = schemaInWordsFor(.quick)
+
+    public static func schemaInWordsFor(_ depth: ReportDepth) -> String {
+        let length = depth == .careful ? "up to eight sentences" : "up to three sentences"
+        return """
+        Reply with one JSON object and nothing else, with exactly these keys:
+        "headline" (string, one sentence), "explanation" (string, \(length)),
+        "next_step" (string with one sentence, or null), "confidence" ("high", "medium" or "low"),
+        "numbers_cited" (array of every number you used, copied from the input).
+        """
+    }
 
     /// Reads a reply. Accepts a JSON object on its own, inside a ```json
     /// block, or with words around it.

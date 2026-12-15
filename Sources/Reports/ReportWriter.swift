@@ -35,8 +35,11 @@ extension AIClient: ChatAnswering {}
 /// isn't the JSON asked for, or that uses a number it wasn't given, gets
 /// one more try; after that the report shows its numbers alone.
 public enum ReportWriter {
+    /// `depth` picks the schema; an in-depth explanation from a thinking
+    /// model needs room for its thinking, so it gets more tokens.
     public static func write(messages: [ChatMessage], fallbackMessages: [ChatMessage], model: String, kind: String,
-                             client: ChatAnswering, timeout: TimeInterval) async -> SummaryOutcome {
+                             client: ChatAnswering, timeout: TimeInterval,
+                             depth: ReportDepth = .quick) async -> SummaryOutcome {
         guard !model.trimmingCharacters(in: .whitespaces).isEmpty else {
             return .unavailable("No model is chosen in Settings.")
         }
@@ -46,8 +49,8 @@ public enum ReportWriter {
         var attempts = 0
         while attempts < 2 {
             let request = ChatRequest(model: model, messages: useSchema ? current : withJSONInWords(current, fallbackMessages),
-                                      temperature: 0.2, maxTokens: 600,
-                                      jsonSchema: useSchema ? (name: "report_summary", schema: ReportSummary.schema) : nil)
+                                      temperature: 0.2, maxTokens: depth == .careful ? 4000 : 600,
+                                      jsonSchema: useSchema ? (name: "report_summary", schema: ReportSummary.schemaFor(depth)) : nil)
             let reply: ChatReply
             do {
                 reply = try await client.chat(request, timeout: timeout)

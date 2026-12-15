@@ -30,13 +30,15 @@ let package = Package(
         .target(name: "AIClient"),
 
         // Turns a test's measured numbers into a short report: a verdict from
-        // fixed thresholds, the prompt, and a check that the model used only
-        // the numbers it was given.
+        // editable thresholds, the prompt, trend charts, and a check that the
+        // model used only the numbers it was given. Reads the runs that
+        // PentaxUtility saves (ToolKit's TestRuns and the health log).
         .target(
             name: "Reports",
             dependencies: [
                 "AIClient",
                 .product(name: "ImageKit", package: "PentaxUtility"),
+                .product(name: "ToolKit", package: "PentaxUtility"),
             ]
         ),
 
@@ -69,6 +71,7 @@ let package = Package(
                 "AIClient",
                 "Reports",
                 .product(name: "ImageKit", package: "PentaxUtility"),
+                .product(name: "ToolKit", package: "PentaxUtility"),
             ],
             path: "Tests"
         ),

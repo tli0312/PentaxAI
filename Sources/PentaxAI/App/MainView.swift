@@ -18,6 +18,14 @@ struct MainView: View {
             switch app.screen {
             case .hotPixels:
                 HotPixelReportView(model: app.hotPixels, link: link, settings: app.settings)
+            case .fineTune:
+                RunReportView(model: app.fineTune, settings: app.settings).id(AppModel.Screen.fineTune)
+            case .lensTest:
+                RunReportView(model: app.lensTest, settings: app.settings).id(AppModel.Screen.lensTest)
+            case .starFocus:
+                RunReportView(model: app.starFocus, settings: app.settings).id(AppModel.Screen.starFocus)
+            case .health:
+                RunReportView(model: app.health, settings: app.settings).id(AppModel.Screen.health)
             case .aiServer:
                 AISettingsView(store: app.settings, status: status)
             }

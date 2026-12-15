@@ -10,16 +10,22 @@ final class AISettingsStore: ObservableObject {
     @Published var thresholds: HotPixelThresholds {
         didSet { save(thresholds, key: Self.thresholdsKey) }
     }
+    /// The thresholds of the AF Fine-Tune, Lens Test, Star Focus and Camera Health reports.
+    @Published var reportThresholds: ReportThresholds {
+        didSet { save(reportThresholds, key: Self.reportThresholdsKey) }
+    }
     /// Bumped whenever something a client depends on changes, so the status
     /// check and reports start over with the new settings.
     @Published private(set) var revision = 0
 
     private static let settingsKey = "aiSettings"
     private static let thresholdsKey = "hotPixelThresholds"
+    private static let reportThresholdsKey = "reportThresholds"
 
     init() {
         settings = Self.load(AISettings.self, key: Self.settingsKey) ?? AISettings()
         thresholds = Self.load(HotPixelThresholds.self, key: Self.thresholdsKey) ?? .standard
+        reportThresholds = Self.load(ReportThresholds.self, key: Self.reportThresholdsKey) ?? .standard
     }
 
     var active: ServerProfile? { settings.active }

@@ -17,18 +17,12 @@ final class HotPixelReportModel: ObservableObject {
         case measuring(String)
     }
 
-    enum SummaryState: Equatable {
-        case none
-        case writing(model: String)
-        case written(SavedSummary)
-        case unavailable(String)
-    }
-
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var latest: HotPixelRecord?
     @Published private(set) var comparison: HotPixelComparison?
     @Published private(set) var input: HotPixelReportInput?
-    @Published private(set) var summary: SummaryState = .none
+    /// Visible and all hot pixels over time, for this body.
+    @Published private(set) var trend: ReportChart?
     @Published private(set) var history: [HotPixelRecord] = []
     @Published private(set) var message: String?
     @Published private(set) var litWarning = false
@@ -38,19 +32,21 @@ final class HotPixelReportModel: ObservableObject {
 
     weak var link: CameraLink?
     private let settings: AISettingsStore
-    private let summaries = SummaryStore(kind: "hot-pixels", promptVersion: HotPixelPrompt.version)
+    /// The quick summary and the in-depth explanation of the check on screen.
+    let summaries: SummaryController
     private var rawWait: Task<Void, Never>?
     private var work: Task<Void, Never>?
-    private var writing: Task<Void, Never>?
 
     /// The same history PentaxUtility keeps, so both apps see every check.
     static let store = HotPixelHistoryStore.pentaxUtility
 
     init(settings: AISettingsStore) {
         self.settings = settings
+        summaries = SummaryController(kind: "hot-pixels", promptVersion: HotPixelPrompt.version, settings: settings)
         let stored = UserDefaults.standard.object(forKey: "hotPixelSensitivity") as? Int
         sensitivity = stored.flatMap { HotPixelFinder.Sensitivity(rawValue: $0) } ?? .medium
         reloadHistory()
+        summaries.note = { [weak self] line in self?.link?.record("Hot pixel report: \(line)") }
     }
 
     // MARK: Taking a dark frame
@@ -89,7 +85,6 @@ final class HotPixelReportModel: ObservableObject {
     /// Measures a dark frame from the camera, or one you drop or choose.
     func measure(_ url: URL) {
         work?.cancel()
-        writing?.cancel()
         message = nil
         litWarning = false
         phase = .measuring(url.lastPathComponent)
@@ -116,7 +111,8 @@ final class HotPixelReportModel: ObservableObject {
             latest = record
             comparison = nil
             input = nil
-            summary = .none
+            trend = nil
+            summaries.clear()
             litWarning = true
             link?.record("Hot pixel report: \(url.lastPathComponent) looks lit, not saved")
             return
@@ -137,7 +133,6 @@ final class HotPixelReportModel: ObservableObject {
     /// A saved summary is shown if there is one; otherwise one is written
     /// when `writeSummary` is set.
     func show(_ record: HotPixelRecord, writeSummary: Bool = false) {
-        writing?.cancel()
         latest = record
         litWarning = false
         let directory = BodySalt.loadBodies()
@@ -158,60 +153,57 @@ final class HotPixelReportModel: ObservableObject {
             then.pixels = then.pixels.filter { $0.level >= level }
             return HotPixelCheck.compare(now, with: then)
         } : nil
-        let built = HotPixelReportInput.make(
-            camera: directory.name(model: record.model, bodyID: record.bodyID),
-            date: record.date, exposure: record.exposure, iso: record.iso, temperature: record.temperature,
-            shutterCount: record.shutterCount, width: record.width, height: record.height,
-            sensitivity: record.sensitivity, threshold: record.threshold, pixels: record.pixels,
-            truncated: record.truncated,
-            previous: (canJudge ? previous : nil).map {
-                (date: $0.date, exposure: $0.exposure, iso: $0.iso, temperature: $0.temperature, threshold: $0.threshold,
-                 pixels: $0.pixels)
-            },
-            earlier: (canJudge ? Array(older.dropFirst().prefix(3)) : []).map {
-                (date: $0.date, exposure: $0.exposure, pixels: $0.pixels, temperature: $0.temperature)
-            },
-            thresholds: settings.thresholds)
+        let camera = directory.name(model: record.model, bodyID: record.bodyID)
+        let thresholds = settings.thresholds
+        func make(_ limit: Int) -> HotPixelReportInput {
+            HotPixelReportInput.make(
+                camera: camera,
+                date: record.date, exposure: record.exposure, iso: record.iso, temperature: record.temperature,
+                shutterCount: record.shutterCount, width: record.width, height: record.height,
+                sensitivity: record.sensitivity, threshold: record.threshold, pixels: record.pixels,
+                truncated: record.truncated,
+                previous: (canJudge ? previous : nil).map {
+                    (date: $0.date, exposure: $0.exposure, iso: $0.iso, temperature: $0.temperature,
+                     threshold: $0.threshold, pixels: $0.pixels)
+                },
+                earlier: (canJudge ? Array(older.dropFirst().prefix(limit)) : []).map {
+                    (date: $0.date, exposure: $0.exposure, pixels: $0.pixels, temperature: $0.temperature)
+                },
+                thresholds: thresholds, earlierLimit: limit)
+        }
+        let built = make(ReportContext.quickEarlier)
+        let inDepth = make(ReportContext.carefulEarlier)
         input = built
-
-        let model = settings.active?.quickModel ?? ""
-        if let saved = summaries.load(stem: record.fileStem, model: model) ?? summaries.newest(stem: record.fileStem),
-           saved.verdict == built.verdict.rawValue {
-            summary = .written(saved.saved)
-        } else if writeSummary {
-            writeAgain()
-        } else {
-            summary = .none
+        trend = Self.trend(record, older: older)
+        summaries.show(stem: record.fileStem, verdict: built.verdict.rawValue, writeQuick: writeSummary) { depth, inWords in
+            HotPixelPrompt.messages(for: depth == .careful ? inDepth : built, schemaInWords: inWords, depth: depth)
         }
     }
 
-    /// Asks the AI server for the summary of the check on screen.
+    /// Asks the AI server for the quick summary of the check on screen again.
     func writeAgain() {
-        guard let record = latest, let input else { return }
-        writing?.cancel()
-        let made = settings.makeClient()
-        guard case .success(let (client, profile)) = made else {
-            if case .failure(let error) = made { summary = .unavailable(error.description) }
-            return
-        }
-        let model = profile.quickModel
-        summary = .writing(model: model)
-        let messages = HotPixelPrompt.messages(for: input, schemaInWords: false)
-        let fallback = HotPixelPrompt.messages(for: input, schemaInWords: true)
-        let store = summaries
-        writing = Task { @MainActor [weak self] in
-            let outcome = await ReportWriter.write(messages: messages, fallbackMessages: fallback, model: model,
-                                                   kind: "hot-pixels", client: client, timeout: AIClient.quickTimeout)
-            guard let self, !Task.isCancelled, self.latest?.fileStem == record.fileStem else { return }
-            switch outcome {
-            case .written(let saved):
-                store.save(saved, stem: record.fileStem, verdict: input.verdict.rawValue)
-                self.summary = .written(saved)
-            case .unavailable(let why):
-                self.summary = .unavailable(why)
-                self.link?.record("Hot pixel report: no AI summary (\(why))")
-            }
-        }
+        summaries.write(.quick)
+    }
+
+    /// Visible and all hot pixels in this body's checks over time. Only
+    /// frames long enough to judge; counts from very different levels aren't
+    /// a fair comparison, which the note says.
+    static func trend(_ record: HotPixelRecord, older: [HotPixelRecord]) -> ReportChart? {
+        let checks = ([record] + older.prefix(ReportContext.carefulEarlier)).reversed()
+        let chart = ReportChart(
+            title: "Hot pixels over time", xTitle: "Date", yTitle: "Hot pixels", xIsDate: true,
+            series: [
+                ReportChart.Series(name: "Visible in photos (200+)", points: checks.map {
+                    ReportChart.Point(x: $0.date.timeIntervalSince1970, y: Double(HotPixelBands($0.pixels).bright),
+                                      isCurrent: $0.fileStem == record.fileStem)
+                }),
+                ReportChart.Series(name: "All levels", points: checks.map {
+                    ReportChart.Point(x: $0.date.timeIntervalSince1970, y: Double($0.pixels.count),
+                                      isCurrent: $0.fileStem == record.fileStem)
+                }),
+            ],
+            note: "This body's checks long enough to judge. All-level counts move with exposure, heat and the counting level.")
+        return chart.hasLine ? chart : nil
     }
 
     /// The thresholds changed: the verdict on screen may have too.
@@ -230,65 +222,4 @@ final class HotPixelReportModel: ObservableObject {
     }
 
     var historyFolder: URL { Self.store.folder }
-}
-
-/// AI summaries this app wrote, kept apart from the shared check history
-/// so PentaxUtility's files stay as they are. One file per check and model.
-struct SummaryStore: Sendable {
-    struct Entry: Codable, Sendable {
-        var saved: SavedSummary
-        /// The verdict the summary explained; a summary for a verdict that
-        /// has since changed (new thresholds) isn't shown.
-        var verdict: String
-        /// The prompt version it was written with; one written for an older
-        /// prompt isn't shown. Missing in summaries from before version 2.
-        var promptVersion: Int?
-    }
-
-    let folder: URL
-    let promptVersion: Int
-
-    init(kind: String, promptVersion: Int) {
-        self.promptVersion = promptVersion
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        folder = base.appendingPathComponent("PentaxAI/Summaries/\(kind)", isDirectory: true)
-    }
-
-    private func url(stem: String, model: String) -> URL {
-        let safeModel = model.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "." ? $0 : "_" }
-        return folder.appendingPathComponent("\(stem)--\(String(safeModel)).json")
-    }
-
-    func save(_ saved: SavedSummary, stem: String, verdict: String) {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        if let data = try? encoder.encode(Entry(saved: saved, verdict: verdict, promptVersion: promptVersion)) {
-            try? data.write(to: url(stem: stem, model: saved.model), options: .atomic)
-        }
-    }
-
-    func load(stem: String, model: String) -> Entry? {
-        guard !model.isEmpty else { return nil }
-        return read(url(stem: stem, model: model))
-    }
-
-    /// The newest summary of a check by any model.
-    func newest(stem: String) -> Entry? {
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.lastPathComponent.hasPrefix(stem + "--") }
-            .compactMap(read)
-            .max { $0.saved.createdAt < $1.saved.createdAt }
-    }
-
-    private func read(_ url: URL) -> Entry? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let entry = try? decoder.decode(Entry.self, from: data), entry.promptVersion == promptVersion else {
-            return nil
-        }
-        return entry
-    }
 }
