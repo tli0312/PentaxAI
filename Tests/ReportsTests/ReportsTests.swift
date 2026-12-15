@@ -132,7 +132,7 @@ final class NumberCheckTests: XCTestCase {
 }
 
 /// Replies in order from a list, for testing the writer without a server.
-private actor ScriptedChat: ChatAnswering {
+actor ScriptedChat: ChatAnswering {
     private var replies: [Result<String, AIError>]
     private(set) var requests: [ChatRequest] = []
 

@@ -12,12 +12,20 @@ final class AppModel: ObservableObject {
 
     enum Screen: String, CaseIterable, Identifiable {
         case hotPixels = "Hot Pixel Report"
+        case fineTune = "AF Fine-Tune Report"
+        case lensTest = "Lens Test Report"
+        case starFocus = "Star Focus Report"
+        case health = "Camera Health Report"
         case aiServer = "AI Server"
         var id: String { rawValue }
 
         var icon: String {
             switch self {
             case .hotPixels: return "sparkles"
+            case .fineTune: return "scope"
+            case .lensTest: return "camera.aperture"
+            case .starFocus: return "star"
+            case .health: return "heart.text.square"
             case .aiServer: return "server.rack"
             }
         }
@@ -29,6 +37,10 @@ final class AppModel: ObservableObject {
     let status: AIStatusMonitor
     let link: CameraLink
     let hotPixels: HotPixelReportModel
+    let fineTune: RunReportModel
+    let lensTest: RunReportModel
+    let starFocus: RunReportModel
+    let health: RunReportModel
     private var started = false
 
     private init() {
@@ -44,6 +56,10 @@ final class AppModel: ObservableObject {
                           sideShotFolder: caches.appendingPathComponent("Tool Photos", isDirectory: true))
         hotPixels = HotPixelReportModel(settings: settings)
         hotPixels.link = link
+        fineTune = RunReportModel(source: .fineTune, settings: settings)
+        lensTest = RunReportModel(source: .lensTest, settings: settings)
+        starFocus = RunReportModel(source: .starFocus, settings: settings)
+        health = RunReportModel(source: .health, settings: settings)
 
         link.onSideShot = { [weak self] kind, url in
             guard let self else { return }

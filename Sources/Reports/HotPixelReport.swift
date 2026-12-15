@@ -181,14 +181,16 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
     }
 
     /// Builds the input from a check, the check before it of the same body
-    /// (if any), and up to three earlier checks of that body.
+    /// (if any), and up to `earlierLimit` earlier checks of that body: three
+    /// for a quick summary, more for an in-depth explanation.
     public static func make(camera: String, date: Date, exposure: String?, iso: Int?, temperature: Int?,
                             shutterCount: Int?, width: Int, height: Int, sensitivity: String, threshold: Int,
                             pixels: [HotPixel], truncated: Bool,
                             previous: (date: Date, exposure: String?, iso: Int?, temperature: Int?, threshold: Int,
                                        pixels: [HotPixel])?,
                             earlier: [(date: Date, exposure: String?, pixels: [HotPixel], temperature: Int?)],
-                            thresholds: HotPixelThresholds = .standard) -> HotPixelReportInput {
+                            thresholds: HotPixelThresholds = .standard,
+                            earlierLimit: Int = ReportContext.quickEarlier) -> HotPixelReportInput {
         let bands = HotPixelBands(pixels)
         var grid = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
         for p in pixels {
@@ -230,7 +232,7 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
             countedFromLevel: threshold, hotPixels: pixels.count, countStoppedAtMaximum: truncated,
             visible: bands.bright, medium: bands.middle, faint: bands.faint, whereOnSensor: grid,
             brightest: Array(brightest), comparison: comparison,
-            earlierChecks: earlier.prefix(3).map {
+            earlierChecks: earlier.prefix(max(0, earlierLimit)).map {
                 EarlierCheck(date: day($0.date), exposure: $0.exposure, hotPixels: $0.pixels.count,
                              visible: HotPixelBands($0.pixels).bright, temperatureC: $0.temperature)
             },
@@ -280,11 +282,7 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
 
 /// The prompt for a hot pixel report.
 public enum HotPixelPrompt {
-    public static let system = """
-    You explain Pentax camera test results to the camera's owner. Use only the numbers given; \
-    don't work out new ones such as percentages or averages. Plain words, no jargon without a short gloss. \
-    The verdict is already decided; explain it, don't change it.
-    """
+    public static let system = ReportPrompt.system
 
     /// Bumped when the prompt changes, so summaries written for an older
     /// prompt are written again rather than shown.
@@ -305,21 +303,9 @@ public enum HotPixelPrompt {
     the higher of the two levels.
     """
 
-    public static func messages(for input: HotPixelReportInput, schemaInWords: Bool) -> [ChatMessage] {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let facts = (try? encoder.encode(input)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        var user = """
-        Test: Hot Pixel Check
-        \(background)
-
-        Results (JSON):
-        \(facts)
-
-        Write a headline (one sentence), an explanation (up to three sentences) and one suggested next step \
-        (or null if nothing needs doing), for the verdict "\(input.verdict.rawValue)".
-        """
-        if schemaInWords { user += "\n\n" + ReportSummary.schemaInWords }
-        return [ChatMessage(.system, system), ChatMessage(.user, user)]
+    public static func messages(for input: HotPixelReportInput, schemaInWords: Bool,
+                                depth: ReportDepth = .quick) -> [ChatMessage] {
+        ReportPrompt.messages(test: "Hot Pixel Check", background: background, facts: ReportPrompt.json(input),
+                              verdict: input.verdict, depth: depth, schemaInWords: schemaInWords)
     }
 }

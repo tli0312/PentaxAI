@@ -25,6 +25,8 @@ struct AISettingsView: View {
                 }
                 Divider()
                 ThresholdsEditor(store: store)
+                Divider()
+                ReportThresholdsEditor(store: store)
             }
             .padding(18)
             .frame(maxWidth: 760, alignment: .topLeading)
@@ -343,6 +345,70 @@ private struct ThresholdsEditor: View {
                                    set: { store.thresholds[keyPath: path] = $0 }),
                     in: range) {
                 Text("\(store.thresholds[keyPath: path]) \(unit)").monospacedDigit()
+            }
+        }
+    }
+}
+
+/// The thresholds of the other reports. Each verdict comes from these, not from the AI.
+private struct ReportThresholdsEditor: View {
+    @ObservedObject var store: AISettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Other report thresholds").font(.headline)
+                Spacer()
+                Button("Restore Defaults") { store.reportThresholds = .standard }
+                    .disabled(store.reportThresholds == .standard)
+            }
+            Text("Runs are compared only with earlier runs of the same body, and for the AF Fine-Tune and Lens Test, the same lens.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+                Group {
+                    heading("AF Fine-Tune")
+                    stepper("Clear winner when ahead by", "% of settings not next to it", \.fineTune.clearMarginPercent, 1...30)
+                    stepper("Too uneven when repeats differ by over", "%", \.fineTune.repeatSpreadPercent, 1...50)
+                    stepper("Keep an eye on it when the last run differs by", "steps or more", \.fineTune.disagreeSteps, 1...10)
+                }
+                Group {
+                    heading("Lens Test")
+                    stepper("Keep an eye on it when one side trails by", "% or more", \.lens.watchSideGapPercent, 1...60)
+                    stepper("Worth acting on when the same side trails by", "% or more at two apertures", \.lens.actSideGapPercent, 1...80)
+                    stepper("Keep an eye on it when the centre loses", "% or more since the last run", \.lens.dropWatchPercent, 1...60)
+                }
+                Group {
+                    heading("Star Focus")
+                    stepper("Keep an eye on it when more points than", "break the V shape", \.star.maxOutOfOrder, 0...10)
+                    stepper("A point breaks the V shape when off by over", "%", \.star.tolerancePercent, 1...30)
+                    stepper("Keep an eye on it when a shot finds fewer than", "stars", \.star.fewestStars, 1...50)
+                }
+                Group {
+                    heading("Camera Health")
+                    stepper("Keep an eye on it when dust spots rise by", "or more", \.health.dustIncrease, 1...50)
+                    stepper("Keep an eye on it when dark dust spots rise by", "or more", \.health.darkDustIncrease, 1...20)
+                }
+            }
+        }
+    }
+
+    private func heading(_ title: String) -> some View {
+        GridRow {
+            Text(title).font(.subheadline.weight(.semibold)).padding(.top, 4)
+                .gridCellColumns(2)
+        }
+    }
+
+    private func stepper(_ title: String, _ unit: String, _ path: WritableKeyPath<ReportThresholds, Int>,
+                         _ range: ClosedRange<Int>) -> some View {
+        GridRow {
+            Text(title).foregroundStyle(.secondary)
+            Stepper(value: Binding(get: { store.reportThresholds[keyPath: path] },
+                                   set: { store.reportThresholds[keyPath: path] = $0 }),
+                    in: range) {
+                let value = store.reportThresholds[keyPath: path]
+                Text(unit.hasPrefix("%") ? "\(value)\(unit)" : "\(value) \(unit)").monospacedDigit()
             }
         }
     }

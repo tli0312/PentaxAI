@@ -38,7 +38,26 @@ await runTest("ReportWriterTests.testTwoBadRepliesMeanNoSummary") { await Report
 await runTest("ReportWriterTests.testServerWithoutSchemaSupportIsAskedInWords") { await ReportWriterTests().testServerWithoutSchemaSupportIsAskedInWords() }
 await runTest("ReportWriterTests.testServerDownMeansNoSummary") { await ReportWriterTests().testServerDownMeansNoSummary() }
 await runTest("ReportWriterTests.testNoModelChosen") { await ReportWriterTests().testNoModelChosen() }
+await runTest("FineTuneReportTests.testClearBestIsActedOn") { FineTuneReportTests().testClearBestIsActedOn() }
+await runTest("FineTuneReportTests.testBestAtTheEndOrNoisyRepeatsAreWatched") { FineTuneReportTests().testBestAtTheEndOrNoisyRepeatsAreWatched() }
+await runTest("FineTuneReportTests.testComparesOnlyWithTheSameBodyAndLens") { FineTuneReportTests().testComparesOnlyWithTheSameBodyAndLens() }
+await runTest("FineTuneReportTests.testPromptHoldsNoBodyIDOrRawScores") { FineTuneReportTests().testPromptHoldsNoBodyIDOrRawScores() }
+await runTest("FineTuneReportTests.testChartsAndMoreHistoryInDepth") { FineTuneReportTests().testChartsAndMoreHistoryInDepth() }
+await runTest("LensReportTests.testSameSideTrailingAtTwoAperturesIsActedOn") { LensReportTests().testSameSideTrailingAtTwoAperturesIsActedOn() }
+await runTest("LensReportTests.testOneApertureOrSmallGapsAreNotActedOn") { LensReportTests().testOneApertureOrSmallGapsAreNotActedOn() }
+await runTest("LensReportTests.testTooDarkIsInconclusive") { LensReportTests().testTooDarkIsInconclusive() }
+await runTest("LensReportTests.testComparesOnlyAtTheSameApertureHeightAndPixelShift") { LensReportTests().testComparesOnlyAtTheSameApertureHeightAndPixelShift() }
+await runTest("StarFocusReportTests.testCleanCurvePasses") { StarFocusReportTests().testCleanCurvePasses() }
+await runTest("StarFocusReportTests.testEdgeBrokenCurveAndFewStarsAreWatched") { StarFocusReportTests().testEdgeBrokenCurveAndFewStarsAreWatched() }
+await runTest("StarFocusReportTests.testSweepsAreNeverComparedInThePrompt") { StarFocusReportTests().testSweepsAreNeverComparedInThePrompt() }
+await runTest("HealthReportTests.testShutterCountSinceLastMonth") { HealthReportTests().testShutterCountSinceLastMonth() }
+await runTest("HealthReportTests.testPromptHoldsNoNotesOrBodyID") { HealthReportTests().testPromptHoldsNoNotesOrBodyID() }
+await runTest("HealthReportTests.testShutterCountGoingDownOrMoreDustIsWatched") { HealthReportTests().testShutterCountGoingDownOrMoreDustIsWatched() }
+await runTest("ReportPromptTests.testHotPixelQuickPromptIsUnchangedAndDepthAddsMore") { ReportPromptTests().testHotPixelQuickPromptIsUnchangedAndDepthAddsMore() }
+await runTest("ReportPromptTests.testExplainInDepthAsksForMoreRoom") { await ReportPromptTests().testExplainInDepthAsksForMoreRoom() }
+await runTest("ReportPromptTests.testOlderSavedReportThresholdsStillLoad") { try ReportPromptTests().testOlderSavedReportThresholdsStillLoad() }
+await runTest("ReportPromptTests.testEachReportCitesOnlyNumbersItWasGiven") { try await ReportPromptTests().testEachReportCitesOnlyNumbersItWasGiven() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 34 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 53 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

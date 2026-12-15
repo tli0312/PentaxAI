@@ -149,18 +149,9 @@ private struct ReportCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: icon)
-                    .foregroundStyle(color)
-                    .font(.title2)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(input.verdict.title).font(.title3.weight(.semibold))
-                    Text(reasonSentence)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            VerdictHeader(verdict: input.verdict, title: input.verdict.title, reason: input.verdictReason)
 
-            summarySection
+            SummaryPanel(controller: model.summaries)
 
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
                 row("Camera", input.camera)
@@ -188,75 +179,12 @@ private struct ReportCard: View {
                             ? " New and gone count from level \($0.comparedFromLevel) up." : "" } ?? ""))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let trend = model.trend {
+                TrendChartView(chart: trend)
+            }
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
-    }
-
-    @ViewBuilder
-    private var summarySection: some View {
-        switch model.summary {
-        case .none:
-            Button("Write AI Summary") { model.writeAgain() }
-        case .writing(let name):
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Asking \(name) for a summary…").foregroundStyle(.secondary)
-            }
-        case .written(let saved):
-            VStack(alignment: .leading, spacing: 6) {
-                Text(saved.summary.headline).font(.headline)
-                Text(saved.summary.explanation)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let next = saved.summary.nextStep, !next.isEmpty {
-                    Label(next, systemImage: "arrow.right.circle")
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                HStack {
-                    Text("Written by \(saved.model), \(saved.summary.confidence.rawValue) confidence. Numbers checked against the results.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Write Again") { model.writeAgain() }
-                        .buttonStyle(.borderless)
-                        .font(.caption)
-                }
-            }
-            .textSelection(.enabled)
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.08)))
-        case .unavailable(let why):
-            HStack(alignment: .firstTextBaseline) {
-                Label("AI summary unavailable. \(why)", systemImage: "bolt.horizontal.circle")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button("Try Again") { model.writeAgain() }
-            }
-        }
-    }
-
-    private var reasonSentence: String {
-        let reason = input.verdictReason
-        guard let first = reason.first else { return "" }
-        return String(first).uppercased() + String(reason.dropFirst()) + "."
-    }
-
-    private var icon: String {
-        switch input.verdict {
-        case .pass: return "checkmark.seal.fill"
-        case .watch: return "eye.fill"
-        case .act: return "exclamationmark.triangle.fill"
-        case .inconclusive: return "questionmark.circle.fill"
-        }
-    }
-
-    private var color: Color {
-        switch input.verdict {
-        case .pass: return .green
-        case .watch: return .yellow
-        case .act: return .orange
-        case .inconclusive: return .secondary
-        }
     }
 
     private func row(_ title: String, _ value: String) -> some View {

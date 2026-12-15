@@ -9,6 +9,22 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.2
+
+- **AF Fine-Tune, Lens Test, Star Focus and Camera Health reports.** Finish
+  a series in PentaxUtility and it shows up in PentaxAI with a verdict, the
+  numbers, charts and a short summary. Each report compares only like with
+  like: AF Fine-Tune and Lens Test runs only with the same body and lens (and
+  for Lens Test, the same aperture, picture height and Pixel Shift setting);
+  Star Focus never compares sweeps, because focus positions start from
+  wherever focus was. The Camera Health report gives one report per body
+  from PentaxUtility's Camera Health Log.
+- **Trend charts** on every report, the Hot Pixel Report included.
+- **Explain in Depth.** A button under the summary asks the careful model for
+  a longer explanation, with more of the history. It can take up to two
+  minutes. The same number check applies.
+- **Report thresholds** for the new reports, under **AI Server**.
+
 ## What's in 0.1
 
 - **Hot Pixel Report.** Take a dark frame with the camera on USB (or drop
@@ -41,14 +57,17 @@ You need the Xcode Command Line Tools (or full Xcode). If `swift --version`
 doesn't print a version, install them with `xcode-select --install`. Xcode
 itself is never needed.
 
-1. Make sure PentaxUtility has the engine library (the `ToolKit` module). Until
-   that change is merged there, apply it from this repository:
+1. Make sure PentaxUtility saves AF Fine-Tune, Lens Test and Star Focus
+   runs. Until that change is merged there, apply it from this repository
+   on top of PentaxUtility's `main`:
    ```sh
    cd ~/Code/PentaxUtility
-   git switch -c engine-toolkit
-   git am ../PentaxAI/engine-patches/0001-Engine-library-products-and-a-shared-ToolKit-module.patch
+   git switch main && git pull
+   git switch -c engine-test-runs
+   git am ../PentaxAI/engine-patches/0002-Engine-save-AF-Fine-Tune-Lens-Test-and-Star-Focus-runs.patch
    swift run RunTests
    ```
+   The tests end with `All 145 tests passed`.
 2. Build the app and run PentaxAI's tests (no camera, network or AI server
    needed for the tests):
    ```sh
@@ -56,7 +75,8 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The app lands in `build/PentaxAI.app`. The first build also compiles
+   The tests end with `All 53 tests passed`. The app lands in
+   `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
    **Add Server**, enter your server's address and model names, and press
@@ -82,9 +102,10 @@ preferences on your Mac, and the API key in your Keychain. The examples in
 the app (`http://localhost:8000/v1`, `http://192.168.1.20:8000/v1`) are only
 placeholders.
 
-What goes to the AI server: the test's numbers and the camera's model name
-(or the nickname you gave the body in PentaxUtility). Never a serial number,
-a file name or a photo. By default the app only talks to addresses on your
+What goes to the AI server: the test's numbers, the camera's model name (or
+the nickname you gave the body in PentaxUtility) and the lens name the photo
+gives. Never a serial number, a file name, a note from the health log or a
+photo. By default the app only talks to addresses on your
 own network; a public address needs the **Allow a public address** switch.
 
 To catch mistakes before they're committed, run `scripts/install-hooks.sh`
@@ -101,14 +122,16 @@ committed.
 
 - `Sources/AIClient`: the OpenAI-compatible client (model list, chat,
   embeddings), server profiles, and the rule on which addresses it may use.
-- `Sources/Reports`: each report's verdict, prompt, and the check that the
-  model only used numbers it was given.
+- `Sources/Reports`: each report's verdict, prompt, charts, and the check that
+  the model only used numbers it was given. It reads the runs PentaxUtility
+  saves; it never writes them.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link and
   report screens.
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, and the privacy check.
 - `engine-patches`: the PentaxUtility change this needs, until it's merged
-  there.
+  there. The earlier patch 0001 (the engine library) is now part of
+  PentaxUtility's `main`.
 
 ## Licence
 
