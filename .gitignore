@@ -1,0 +1,7 @@
+Manuals/
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+.build/
+LocalSettings*
