@@ -37,23 +37,33 @@ side by side:
 ~/Code/PentaxAI
 ```
 
+You need the Xcode Command Line Tools (or full Xcode). If `swift --version`
+doesn't print a version, install them with `xcode-select --install`. Xcode
+itself is never needed.
+
 1. Make sure PentaxUtility has the engine library (the `ToolKit` module). Until
    that change is merged there, apply it from this repository:
-   ```
+   ```sh
    cd ~/Code/PentaxUtility
    git switch -c engine-toolkit
    git am ../PentaxAI/engine-patches/0001-Engine-library-products-and-a-shared-ToolKit-module.patch
    swift run RunTests
    ```
-2. Run PentaxAI's tests (no camera, network or AI server needed):
-   ```
+2. Build the app and run PentaxAI's tests (no camera, network or AI server
+   needed for the tests):
+   ```sh
    cd ~/Code/PentaxAI
+   bash scripts/build-app.sh
    swift run RunTests
    ```
-3. Open `Package.swift` in Xcode, pick the PentaxAI scheme and run it, or
-   build the app with `scripts/build-app.sh` (it lands in `build/PentaxAI.app`).
-4. In the app, open **AI Server**, choose **Add Server**, enter your server's
-   address and model names, and press **Test Connection**.
+   The app lands in `build/PentaxAI.app`. The first build also compiles
+   LibRaw from PentaxUtility, so it takes a few minutes longer.
+3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
+   **Add Server**, enter your server's address and model names, and press
+   **Test Connection**.
+
+After that, `git pull` and `bash scripts/build-app.sh` bring in each new
+version. You can also open `Package.swift` in Xcode if you prefer.
 
 Quit PentaxUtility before using the camera in PentaxAI: only one app can hold
 the camera's USB connection at a time.
