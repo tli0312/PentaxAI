@@ -49,7 +49,7 @@ struct HotPixelReportView: View {
                     .padding(6)
             }
         }
-        .onChange(of: settings.thresholds) { _ in model.thresholdsChanged() }
+        .onChange(of: settings.thresholds) { model.thresholdsChanged() }
     }
 
     private var intro: some View {

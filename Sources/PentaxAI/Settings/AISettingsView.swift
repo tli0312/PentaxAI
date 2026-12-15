@@ -89,7 +89,7 @@ struct AISettingsView: View {
         } catch {
             let alert = NSAlert()
             alert.messageText = "Couldn't import that file"
-            alert.informativeText = (error as? CustomStringConvertible)?.description ?? error.localizedDescription
+            alert.informativeText = String(describing: error)
             alert.runModal()
         }
     }
@@ -200,7 +200,7 @@ private struct ProfileEditor: View {
             apiKey = store.apiKey(for: profile.id)
             savedKey = apiKey
         }
-        .onChange(of: profile) { updated in store.update(updated) }
+        .onChange(of: profile) { _, updated in store.update(updated) }
     }
 
     @ViewBuilder

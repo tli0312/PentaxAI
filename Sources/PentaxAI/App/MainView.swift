@@ -32,7 +32,7 @@ struct MainView: View {
         } message: {
             Text(link.problem ?? "")
         }
-        .onChange(of: app.settings.revision) { _ in
+        .onChange(of: app.settings.revision) {
             Task { await status.checkNow() }
         }
     }
