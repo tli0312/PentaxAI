@@ -1,5 +1,6 @@
 import Foundation
 #if canImport(PDFKit)
+import AppKit
 import PDFKit
 #endif
 
@@ -32,14 +33,28 @@ public enum PageReader {
     /// The pages of a PDF, or nil when it doesn't open.
     public static func pages(of url: URL) -> [ManualPage]? {
         guard let document = PDFDocument(url: url) else { return nil }
-        var raw: [String] = []
+        var runs: [[FontRun]] = []
         var labels: [String?] = []
         for i in 0..<document.pageCount {
             let page = document.page(at: i)
-            raw.append(page?.string ?? "")
+            runs.append(page.map(fontRuns) ?? [])
             labels.append(page?.label)
         }
-        return build(raw: raw, labels: labels)
+        let icons = IconFonts.find(in: runs.flatMap { $0 })
+        return build(raw: runs.map { IconFonts.text(of: $0, icons: icons) }, labels: labels)
+    }
+
+    /// A page's text in runs of one font each.
+    static func fontRuns(_ page: PDFPage) -> [FontRun] {
+        guard let text = page.attributedString, text.length > 0 else {
+            return [FontRun(font: "", text: page.string ?? "")]
+        }
+        var runs: [FontRun] = []
+        text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            let name = (value as? NSFont)?.fontName ?? ""
+            runs.append(FontRun(font: name, text: text.attributedSubstring(from: range).string))
+        }
+        return runs
     }
 
     public static func pageCount(_ url: URL) -> Int? {
@@ -130,5 +145,75 @@ public enum PageReader {
             return line
         }
         return nil
+    }
+}
+
+/// A stretch of a page's text set in one font.
+public struct FontRun: Sendable, Equatable {
+    public var font: String
+    public var text: String
+
+    public init(font: String, text: String) {
+        self.font = font
+        self.text = text
+    }
+}
+
+/// Camera manuals draw buttons and dials (OK, MENU, the e-dial) with an
+/// icon font. Read as text, each icon comes out as a stray letter or digit,
+/// such as "press E". Those fonts are found by how they're used: nearly
+/// every run is one to three characters long, and not just digits (page
+/// numbers can sit in a font of their own). Their runs become "[icon]".
+public enum IconFonts {
+    public static let marker = "[icon]"
+
+    /// The fonts used as icons, from every run of the document.
+    public static func find(in runs: [FontRun]) -> Set<String> {
+        var count: [String: (runs: Int, short: Int, digits: Int)] = [:]
+        for run in runs {
+            let visible = run.text.filter { !$0.isWhitespace }
+            guard !visible.isEmpty, !run.font.isEmpty else { continue }
+            let name = baseName(run.font)
+            var c = count[name] ?? (runs: 0, short: 0, digits: 0)
+            c.runs += 1
+            if visible.count <= 3 { c.short += 1 }
+            if visible.allSatisfy(\.isNumber) { c.digits += 1 }
+            count[name] = c
+        }
+        var icons: Set<String> = []
+        for (name, c) in count where c.runs >= 10 {
+            let short = Double(c.short) / Double(c.runs)
+            let digits = Double(c.digits) / Double(c.runs)
+            if short >= 0.9 && digits < 0.8 { icons.insert(name) }
+        }
+        return icons
+    }
+
+    /// A page's text with icon runs marked. Bullets and other symbols in an
+    /// icon font are left as they are; only letters and digits stand for a
+    /// button.
+    public static func text(of runs: [FontRun], icons: Set<String>) -> String {
+        var out = ""
+        for run in runs {
+            let visible = run.text.filter { !$0.isWhitespace }
+            if icons.contains(baseName(run.font)), !visible.isEmpty,
+               visible.contains(where: { $0.isLetter || $0.isNumber }) {
+                // Keep the spaces and line breaks around the icon.
+                let leading = run.text.prefix { $0.isWhitespace }
+                let trailing = String(run.text.reversed().prefix { $0.isWhitespace }.reversed())
+                out += String(leading) + marker + trailing
+            } else {
+                out += run.text
+            }
+        }
+        return out
+    }
+
+    /// A font name without the subset prefix a PDF adds, like "ABCDEF+".
+    static func baseName(_ font: String) -> String {
+        if let plus = font.firstIndex(of: "+"), font.distance(from: font.startIndex, to: plus) == 6 {
+            return String(font[font.index(after: plus)...])
+        }
+        return font
     }
 }

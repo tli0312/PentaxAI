@@ -103,6 +103,9 @@ final class ManualHelperModel: ObservableObject {
         if library.indexed.isEmpty {
             return (.failed("No manuals are indexed yet. Add them under Manuals."), nil)
         }
+        if let missing = missingManual(for: body) {
+            return (.failed(missing), nil)
+        }
         let result: ManualSearchResult
         do {
             result = try await index.search(question, body: body, embedder: library.embedder())
@@ -134,6 +137,16 @@ final class ManualHelperModel: ObservableObject {
         }
     }
 
+    /// Why a camera's questions can't be answered: its manual isn't indexed.
+    /// Without this, its search finds nothing and reads as "not in the manual".
+    private func missingManual(for body: String) -> String? {
+        guard !body.isEmpty, !library.indexed.contains(where: { ManualCatalog.sameBody($0.body, body) }) else { return nil }
+        if library.progress != nil {
+            return "The \(body) manual isn't indexed yet. Indexing is still running; ask again when it's done."
+        }
+        return "No \(body) manual is indexed. Download it or add the PDF under Manuals."
+    }
+
     private static func nothingFound(_ question: String) -> ManualReply {
         ManualReply(question: question,
                     answer: ManualAnswer(answer: "The manual doesn't cover this: no page matched the question.",
@@ -141,13 +154,14 @@ final class ManualHelperModel: ObservableObject {
                     sources: [], model: "", seconds: 0)
     }
 
-    /// Pictures of pages that are mostly a picture (a menu screen or a
-    /// diagram), so the model can read them. At most two.
+    /// Pictures of pages whose text can't say everything: pages that are
+    /// mostly a picture (a menu screen or a diagram), and pages with button
+    /// icons, so the model can name the button. At most two, best first.
     private func pageImages(for hits: [ManualHit], longEdge: Int) async -> [Int: Data] {
         var wanted: [(number: Int, url: URL, page: Int)] = []
         for (i, hit) in hits.enumerated() where wanted.count < 2 {
             let words = hit.text.split(whereSeparator: \.isWhitespace).count
-            if words < 60 { wanted.append((number: i + 1, url: library.url(of: hit.fileName), page: hit.page)) }
+            if words < 60 || hit.text.contains(IconFonts.marker) { wanted.append((number: i + 1, url: library.url(of: hit.fileName), page: hit.page)) }
         }
         guard !wanted.isEmpty else { return [:] }
         let edge = CGFloat(max(512, min(2048, longEdge)))
@@ -198,8 +212,14 @@ final class ManualHelperModel: ObservableObject {
         testRows = questions.map { TestRow(question: $0, state: .searching, passed: nil, why: "") }
         Task {
             for (i, q) in questions.enumerated() {
-                let (state, _) = await answer(q.question, body: q.body ?? "") { _ in }
                 var row = testRows[i]
+                if let missing = missingManual(for: q.body ?? "") {
+                    row.state = .failed(missing)
+                    row.why = "Not checked: " + missing
+                    testRows[i] = row
+                    continue
+                }
+                let (state, _) = await answer(q.question, body: q.body ?? "") { _ in }
                 row.state = state
                 switch state {
                 case .answered(let reply):
@@ -215,8 +235,9 @@ final class ManualHelperModel: ObservableObject {
                 testRows[i] = row
             }
             let judged = testRows.compactMap(\.passed)
+            let unchecked = testRows.count - judged.count
             testsNote = "\(judged.filter { $0 }.count) of \(judged.count) passed"
-                + (judged.count < testRows.count ? "; \(testRows.count - judged.count) have no expected pages yet." : ".")
+                + (unchecked > 0 ? "; \(unchecked) not checked (see why below)." : ".")
             testsRunning = false
         }
     }

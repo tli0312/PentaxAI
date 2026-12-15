@@ -17,7 +17,11 @@ server is off.
   the manuals in your Manuals folder: the model must cite the excerpts it was
   given, an answer that cites a page it wasn't given is rejected, and when
   the manual doesn't cover something it says so. Pick a camera to search only
-  its manual; the connected camera is picked for you.
+  its manual; the connected camera is picked for you. Manuals draw buttons
+  and dials as icons, which come out of the PDF as stray letters; the index
+  marks them, and the model gets a picture of the page so it can name the
+  button. **Pages searched** under each answer shows what the model was
+  given.
 - **Manuals screen.** Shows the Manuals folder, downloads the English
   operating manuals from Ricoh (KP, K-1, K-1 Mark II and K-3 Mark III to start
   with), and lists what's indexed. The download list can be edited in the app
@@ -96,7 +100,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 72 tests passed`. The app lands in
+   The tests end with `All 74 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
@@ -139,8 +143,8 @@ there.
 Camera manuals go in the `Manuals/` folder in this project, and the search
 index lives in the app's support folder on this Mac; neither is ever
 committed. For a manual question, the AI server gets the question, the camera
-model and the few manual excerpts that matched (and a picture of a page when
-the page is mostly a diagram). The downloader only fetches https links on
+model and the few manual excerpts that matched (and a picture of up to two of
+those pages, when a page is mostly a diagram or shows button icons). The downloader only fetches https links on
 Ricoh's sites.
 
 ## How it's laid out

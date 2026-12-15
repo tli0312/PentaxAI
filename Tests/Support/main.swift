@@ -63,6 +63,7 @@ await runTest("ManualCatalogTests.testOnlyRicohOverHTTPSIsDownloaded") { ManualC
 await runTest("ManualReadingTests.testBodyComesFromTheFileOrItsFirstPages") { ManualReadingTests().testBodyComesFromTheFileOrItsFirstPages() }
 await runTest("ManualReadingTests.testPrintedPageNumbersAndHeadings") { ManualReadingTests().testPrintedPageNumbersAndHeadings() }
 await runTest("ManualReadingTests.testChunksStayOnTheirPageAndKeepTheHeading") { ManualReadingTests().testChunksStayOnTheirPageAndKeepTheHeading() }
+await runTest("ManualReadingTests.testButtonIconsAreMarked") { ManualReadingTests().testButtonIconsAreMarked() }
 await runTest("ManualReadingTests.testKeywordQueryKeepsMenuNamesWhole") { ManualReadingTests().testKeywordQueryKeepsMenuNamesWhole() }
 await runTest("ManualSearchTests.testKeywordSearchIsExactAndLimitedToTheBody") { try await ManualSearchTests().testKeywordSearchIsExactAndLimitedToTheBody() }
 await runTest("ManualSearchTests.testMeaningSearchFindsWhatKeywordsMiss") { try await ManualSearchTests().testMeaningSearchFindsWhatKeywordsMiss() }
@@ -73,11 +74,12 @@ await runTest("ManualAnswerTests.testACitedAnswerIsUsed") { await ManualAnswerTe
 await runTest("ManualAnswerTests.testAMadeUpSourceGetsOneMoreTry") { await ManualAnswerTests().testAMadeUpSourceGetsOneMoreTry() }
 await runTest("ManualAnswerTests.testNotInTheManual") { await ManualAnswerTests().testNotInTheManual() }
 await runTest("ManualAnswerTests.testPicturesThenSchemaAreDroppedWhenTheServerRefuses") { await ManualAnswerTests().testPicturesThenSchemaAreDroppedWhenTheServerRefuses() }
+await runTest("ManualAnswerTests.testEachCitedPageShowsOnce") { ManualAnswerTests().testEachCitedPageShowsOnce() }
 await runTest("ManualAnswerTests.testAnswerChecks") { ManualAnswerTests().testAnswerChecks() }
 await runTest("ManualTestQuestionTests.testTheTestFileAndItsVerdicts") { try ManualTestQuestionTests().testTheTestFileAndItsVerdicts() }
 await runTest("ManualDownloadTests.testAPDFIsSavedUnderTheBodyName") { try await ManualDownloadTests().testAPDFIsSavedUnderTheBodyName() }
 await runTest("ManualDownloadTests.testBadDownloadsAreRefused") { await ManualDownloadTests().testBadDownloadsAreRefused() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 72 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 74 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

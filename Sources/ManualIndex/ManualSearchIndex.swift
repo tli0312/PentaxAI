@@ -155,7 +155,7 @@ public struct Embedder: Sendable {
 /// plus a full-text index (FTS5) that is exact on menu names. Search mixes
 /// the two; with no embedding model, keyword search alone still works.
 public actor ManualSearchIndex {
-    public static let schemaVersion = "1"
+    public static let schemaVersion = "2"
 
     private let db: SQLiteDB
     /// FTS5 where this Mac's SQLite has it (macOS does), FTS4 otherwise.
@@ -327,7 +327,7 @@ public actor ManualSearchIndex {
     /// The chunks that best answer a question: meaning search and keyword
     /// search, each up to 20 results, merged by rank. `body` limits it to
     /// one camera's manuals; empty means every manual.
-    public func search(_ question: String, body: String, embedder: Embedder?, limit: Int = 6) async throws -> ManualSearchResult {
+    public func search(_ question: String, body: String, embedder: Embedder?, limit: Int = 8) async throws -> ManualSearchResult {
         let keyword = try keywordSearch(question, body: body, limit: 20)
         var meaning: [Int64] = []
         var usedMeaning = false

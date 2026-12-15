@@ -94,6 +94,25 @@ final class ManualReadingTests: XCTestCase {
         XCTAssertTrue(Chunker.chunks(of: [ManualPage(index: 1, printed: nil, heading: "", text: "")]).isEmpty)
     }
 
+    func testButtonIconsAreMarked() {
+        var runs: [FontRun] = []
+        for icon in ["E", "4", "F", "D", "3", "w", "E", "4", "F", "D", "E", "4"] {
+            runs.append(FontRun(font: "Helvetica", text: "Press the "))
+            runs.append(FontRun(font: "ABCDEF+PentaxIcons", text: icon))
+            runs.append(FontRun(font: "Helvetica", text: " button to confirm the setting.\n"))
+        }
+        for page in 1...12 { runs.append(FontRun(font: "PageNumbers", text: "\(page)")) }
+        runs.append(FontRun(font: "Helvetica-Bold", text: "AF"))
+        let icons = IconFonts.find(in: runs)
+        XCTAssertEqual(icons, ["PentaxIcons"])
+        let page = [FontRun(font: "Helvetica", text: "Press "), FontRun(font: "GHIJKL+PentaxIcons", text: "E "),
+                    FontRun(font: "Helvetica", text: "to confirm."), FontRun(font: "PentaxIcons", text: "•"),
+                    FontRun(font: "PageNumbers", text: "\n75")]
+        XCTAssertEqual(IconFonts.text(of: page, icons: icons), "Press [icon] to confirm.•\n75")
+        // A manual without an icon font is left as it is.
+        XCTAssertTrue(IconFonts.find(in: [FontRun(font: "Helvetica", text: "E")]).isEmpty)
+    }
+
     func testKeywordQueryKeepsMenuNamesWhole() {
         XCTAssertEqual(FTSQuery.make("How do I set AF.S on the K-1?"), #""AF.S" OR "K-1""#)
         XCTAssertEqual(FTSQuery.make(#"What does "Custom Image" change?"#), #""Custom Image" OR "change""#)
@@ -305,6 +324,14 @@ final class ManualAnswerTests: XCTestCase {
         XCTAssertTrue(sent[1].jsonSchema != nil)
         XCTAssertTrue(sent[2].jsonSchema == nil)
         XCTAssertTrue((sent[2].messages.last?.text ?? "").contains("JSON"))
+    }
+
+    func testEachCitedPageShowsOnce() {
+        let samePage = [hit(1, page: 57, printed: 54, text: "AF fine adjustment."), hit(2, page: 57, printed: 54, text: "Apply One."),
+                        hit(3, page: 58, printed: 55, text: "Apply All.")]
+        let reply = ManualReply(question: "q", answer: ManualAnswer(answer: "Use Apply One [1][2].", steps: [], citations: [1, 2, 3], unsure: false),
+                                sources: samePage, model: "m", seconds: 1)
+        XCTAssertEqual(reply.cited.map(\.pageLabel), ["p. 54", "p. 55"])
     }
 
     func testAnswerChecks() {

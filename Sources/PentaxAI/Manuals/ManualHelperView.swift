@@ -224,11 +224,43 @@ private struct AnswerView: View {
                     }
                 }
             }
+            SourcesList(sources: reply.sources, open: open)
         }
     }
 
     private func number(of hit: ManualHit) -> Int? {
         reply.sources.firstIndex(of: hit).map { $0 + 1 }
+    }
+}
+
+/// The excerpts the model was given, to see why an answer came out as it did.
+struct SourcesList: View {
+    let sources: [ManualHit]
+    let open: (ManualHit) -> Void
+
+    var body: some View {
+        if !sources.isEmpty {
+            DisclosureGroup("Pages searched (\(sources.count))") {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(sources.enumerated()), id: \.offset) { i, hit in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            PageChip(hit: hit, number: i + 1, open: open)
+                            Text(preview(hit)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
+            .font(.caption)
+        }
+    }
+
+    private func preview(_ hit: ManualHit) -> String {
+        var text = hit.text
+        if !hit.heading.isEmpty, text.hasPrefix(hit.heading) { text = String(text.dropFirst(hit.heading.count)) }
+        let lead = hit.heading.isEmpty ? "" : hit.heading + ": "
+        let flat = text.split(whereSeparator: \.isNewline).joined(separator: " ")
+        return lead + String(flat.prefix(160))
     }
 }
 
@@ -270,9 +302,14 @@ private struct TestRowView: View {
             if !row.why.isEmpty {
                 Text(row.why).font(.caption).foregroundStyle(.secondary)
             }
-            if case .answered(let reply) = row.state, !reply.notInManual {
-                Text(reply.answer.answer).font(.caption).fixedSize(horizontal: false, vertical: true)
-                HStack { ForEach(reply.cited) { PageChip(hit: $0, open: open) } }
+            if case .answered(let reply) = row.state {
+                if !reply.notInManual {
+                    Text(reply.answer.answer).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    HStack { ForEach(reply.cited) { PageChip(hit: $0, open: open) } }
+                }
+                SourcesList(sources: reply.sources, open: open)
+            } else if case .pagesOnly(_, let hits) = row.state {
+                SourcesList(sources: hits, open: open)
             } else if case .searching = row.state {
                 ProgressRow(text: "Waiting…")
             }

@@ -125,7 +125,13 @@ public struct ManualReply: Sendable, Equatable {
     public var cited: [ManualHit] {
         var numbers: [Int] = []
         for n in answer.citations + answer.markers where !numbers.contains(n) { numbers.append(n) }
-        return numbers.compactMap { $0 >= 1 && $0 <= sources.count ? sources[$0 - 1] : nil }
+        // Two excerpts from one page show as one page.
+        var out: [ManualHit] = []
+        for n in numbers where n >= 1 && n <= sources.count {
+            let hit = sources[n - 1]
+            if !out.contains(where: { $0.fileName == hit.fileName && $0.page == hit.page }) { out.append(hit) }
+        }
+        return out
     }
 
     /// True when the manual doesn't answer the question.
@@ -140,16 +146,21 @@ public enum ManualOutcome: Sendable, Equatable {
 
 /// The prompt for a manual question.
 public enum ManualPrompt {
-    public static let version = 1
+    public static let version = 2
 
     public static let system = """
         You answer questions about Pentax cameras for the camera's owner, using only the numbered manual excerpts \
         you are given. Use only facts that are in the excerpts, never what you know about other cameras. Put the \
         excerpt number in brackets, like [2], after each claim, and list every excerpt you used in "citations". Give \
         the menu path or button presses as "steps", one per item, naming menus and options exactly as the manual \
-        writes them. Plain words, no more than five sentences. If the excerpts don't answer the question, set \
-        "unsure" to true, leave "steps" and "citations" empty, and say in "answer" that the manual doesn't cover it; \
-        don't guess.
+        writes them. Plain words, no more than five sentences. \
+        Where an excerpt shows [icon], the manual has a picture of a button or dial there that the text can't show. \
+        If a picture of that page is attached, name the button from the picture, such as the OK button, the MENU \
+        button or the rear e-dial. Otherwise write "the button shown on" and the page. Never write a lone letter or \
+        digit as a button name. \
+        Answer from whatever the excerpts do say, even when they cover only part of the question, and say which \
+        part they don't cover. Only when no excerpt bears on the question at all, set "unsure" to true, leave \
+        "steps" and "citations" empty, and say in "answer" that the manual doesn't cover it; don't guess.
         """
 
     /// The messages to send. `body` is the camera the question is about, if
