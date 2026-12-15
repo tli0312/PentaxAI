@@ -113,6 +113,31 @@ final class ManualReadingTests: XCTestCase {
         XCTAssertTrue(IconFonts.find(in: [FontRun(font: "Helvetica", text: "E")]).isEmpty)
     }
 
+    /// Some manuals put the icons in a font that also holds page numbers,
+    /// step numbers and labels such as ISO, so no font looks like an icon
+    /// font. A lone letter outside the body font is still an icon.
+    func testLoneLettersOutsideBodyFontAreIcons() {
+        var runs: [FontRun] = []
+        for step in 1...12 {
+            runs.append(FontRun(font: "Helvetica", text: "\(step)"))
+            runs.append(FontRun(font: "ArialMT", text: " Press the "))
+            runs.append(FontRun(font: "Helvetica", text: ["E", "R", "e", "ISO", "w"][step % 5]))
+            runs.append(FontRun(font: "ArialMT", text: " button to choose a setting on the menu.\n"))
+            runs.append(FontRun(font: "Helvetica", text: "Note below\n"))
+        }
+        XCTAssertTrue(IconFonts.find(in: runs).isEmpty)
+        let body = IconFonts.bodyFont(in: runs)
+        XCTAssertEqual(body, "ArialMT")
+        let page = [FontRun(font: "Helvetica", text: "2"), FontRun(font: "ArialMT", text: " Press "),
+                    FontRun(font: "Helvetica", text: "E "), FontRun(font: "ArialMT", text: "to confirm, or "),
+                    FontRun(font: "Helvetica", text: "ISO"), FontRun(font: "ArialMT", text: " for a value. Choose a"),
+                    FontRun(font: "Arial-BoldMT", text: "F F")]
+        XCTAssertEqual(IconFonts.text(of: page, icons: [], body: body),
+                       "2 Press [icon] to confirm, or ISO for a value. Choose aF F")
+        // Without a body font, nothing changes.
+        XCTAssertEqual(IconFonts.text(of: page, icons: []), "2 Press E to confirm, or ISO for a value. Choose aF F")
+    }
+
     func testKeywordQueryKeepsMenuNamesWhole() {
         XCTAssertEqual(FTSQuery.make("How do I set AF.S on the K-1?"), #""AF.S" OR "K-1""#)
         XCTAssertEqual(FTSQuery.make(#"What does "Custom Image" change?"#), #""Custom Image" OR "change""#)
