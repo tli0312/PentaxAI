@@ -1,0 +1,74 @@
+// swift-tools-version:5.9
+//
+// PentaxAI: a Mac app for Pentax cameras that explains test results in plain
+// words, using an AI server on your own network (any OpenAI-compatible
+// server, such as LiteLLM or Ollama). It is built on PentaxUtility's camera
+// engine, so a camera fix made there reaches this app too.
+//
+// The engine comes from a PentaxUtility checkout next to this one
+// (../PentaxUtility) while developing. scripts/update-engine.sh moves that
+// checkout to PentaxUtility's newest release tag and runs both test suites.
+// Build the .app with scripts/build-app.sh, or open Package.swift in Xcode.
+
+import PackageDescription
+
+let package = Package(
+    name: "PentaxAI",
+    platforms: [.macOS(.v14)],
+    products: [
+        .executable(name: "PentaxAI", targets: ["PentaxAI"]),
+        .executable(name: "RunTests", targets: ["RunTests"]),
+    ],
+    dependencies: [
+        .package(path: "../PentaxUtility"),
+    ],
+    targets: [
+        // Talks to any OpenAI-compatible server: the model list, chat
+        // replies, and the rules on which addresses it may reach. Every
+        // server detail comes from the app's settings, never from the code.
+        // Foundation only, so it is tested against a fake server.
+        .target(name: "AIClient"),
+
+        // Turns a test's measured numbers into a short report: a verdict from
+        // fixed thresholds, the prompt, and a check that the model used only
+        // the numbers it was given.
+        .target(
+            name: "Reports",
+            dependencies: [
+                "AIClient",
+                .product(name: "ImageKit", package: "PentaxUtility"),
+            ]
+        ),
+
+        // The app: SwiftUI window, settings, Keychain and the camera.
+        .executableTarget(
+            name: "PentaxAI",
+            dependencies: [
+                "AIClient",
+                "Reports",
+                .product(name: "PTPKit", package: "PentaxUtility"),
+                .product(name: "CameraKit", package: "PentaxUtility"),
+                .product(name: "ImageKit", package: "PentaxUtility"),
+                .product(name: "ToolKit", package: "PentaxUtility"),
+            ],
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("Security"),
+                .linkedFramework("SwiftUI"),
+            ]
+        ),
+
+        // The tests, as a small program: `swift run RunTests`. No XCTest
+        // needed, so it runs with only the Command Line Tools. The AI tests
+        // use a fake server; no network or camera is needed.
+        .executableTarget(
+            name: "RunTests",
+            dependencies: [
+                "AIClient",
+                "Reports",
+                .product(name: "ImageKit", package: "PentaxUtility"),
+            ],
+            path: "Tests"
+        ),
+    ]
+)

@@ -1,0 +1,1330 @@
+From c3985a9607a271fed58ebb9164cbdf42669a9e3c Mon Sep 17 00:00:00 2001
+From: tli0312 <4845462+tli0312@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 18:47:20 +0000
+Subject: [PATCH] Engine: library products and a shared ToolKit module
+
+Other apps can now build on the same camera engine. PTPKit, CameraKit
+and ImageKit become library products, and a new ToolKit module holds the
+tools' work without their screens:
+
+- PhotoPixels (moved from the app), so every app renders and reads
+  photos the same way. The preview helper stays in the app, since it
+  uses the viewer's decoder.
+- BodySalt (moved from the app), so a body has the same ID in every app
+  on the engine, plus a read-only loader for the camera list.
+- HotPixelCheck: measuring a dark frame, making the record, finding the
+  previous check of the same body and comparing, and the history store.
+  HotPixelModel now uses it; the saved JSON and folders are unchanged.
+- CameraLink: a camera connection without the viewer, for other apps.
+  It follows CameraSession's steps; moving CameraSession onto it is the
+  next engine step.
+
+Two new tests cover the history store and finding the previous check.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Package.swift                                 |  24 +-
+ README.md                                     |   3 +-
+ .../PentaxUtility/Camera/BodyRegistry.swift   |  50 +--
+ .../Tools/AFFineTune/AFFineTuneTool.swift     |   1 +
+ .../Tools/AFFineTune/FineTuneModel.swift      |   1 +
+ .../Tools/DustCheck/DustCheckModel.swift      |   1 +
+ .../Tools/FilmScan/FilmConverter.swift        |   1 +
+ .../Tools/HealthLog/HealthLogModel.swift      |   1 +
+ .../Tools/HotPixels/HotPixelModel.swift       | 156 ++--------
+ .../Tools/HotPixels/HotPixelTool.swift        |   1 +
+ .../Tools/LensTest/LensTestModel.swift        |   1 +
+ .../Tools/Shared/PhotoPixels+Preview.swift    |  11 +
+ .../Tools/StarFocus/StarFocusModel.swift      |   1 +
+ Sources/ToolKit/BodySalt.swift                |  57 ++++
+ Sources/ToolKit/CameraLink.swift              | 284 ++++++++++++++++++
+ Sources/ToolKit/HotPixelCheck.swift           | 196 ++++++++++++
+ .../Shared => ToolKit}/PhotoPixels.swift      |  68 +++--
+ Tests/Support/main.swift                      |   4 +-
+ Tests/ToolKitTests/HotPixelCheckTests.swift   |  46 +++
+ 19 files changed, 695 insertions(+), 212 deletions(-)
+ create mode 100644 Sources/PentaxUtility/Tools/Shared/PhotoPixels+Preview.swift
+ create mode 100644 Sources/ToolKit/BodySalt.swift
+ create mode 100644 Sources/ToolKit/CameraLink.swift
+ create mode 100644 Sources/ToolKit/HotPixelCheck.swift
+ rename Sources/{PentaxUtility/Tools/Shared => ToolKit}/PhotoPixels.swift (87%)
+ create mode 100644 Tests/ToolKitTests/HotPixelCheckTests.swift
+
+diff --git a/Package.swift b/Package.swift
+index ba21cb5..bc29d8b 100644
+--- a/Package.swift
++++ b/Package.swift
+@@ -13,6 +13,12 @@ let package = Package(
+     products: [
+         .executable(name: "PentaxUtility", targets: ["PentaxUtility"]),
+         .executable(name: "RunTests", targets: ["RunTests"]),
++        // The camera engine, for other apps built on it (PentaxAI depends on
++        // these by path while developing, and by tag for builds).
++        .library(name: "PTPKit", targets: ["PTPKit"]),
++        .library(name: "CameraKit", targets: ["CameraKit"]),
++        .library(name: "ImageKit", targets: ["ImageKit"]),
++        .library(name: "ToolKit", targets: ["ToolKit"]),
+     ],
+     targets: [
+         // The camera protocol and tethering loop. Foundation only, so it can be
+@@ -34,6 +40,20 @@ let package = Package(
+         // unit tested on its own.
+         .target(name: "ImageKit"),
+ 
++        // The tools' work without their screens: rendering and reading photos
++        // for measuring, body IDs, Hot Pixel Check's measuring and history,
++        // and a camera connection for apps without PentaxUtility's viewer.
++        // Shared with other apps on this engine, so a fix lands once.
++        .target(
++            name: "ToolKit",
++            dependencies: ["PTPKit", "CameraKit", "ImageKit"],
++            linkerSettings: [
++                .linkedFramework("CoreImage"),
++                .linkedFramework("ImageCaptureCore"),
++                .linkedFramework("ImageIO"),
++            ]
++        ),
++
+         // LibRaw (ThirdParty/LibRaw, LGPL 2.1 or CDDL 1.0, unchanged) reads the
+         // four frames of a Pixel Shift file, behind a small C interface
+         // (ThirdParty/LibRawBridge) that Swift can import. It is compiled from
+@@ -59,7 +79,7 @@ let package = Package(
+         // viewer window, folder watching (FSEvents) and image decoding (ImageIO).
+         .executableTarget(
+             name: "PentaxUtility",
+-            dependencies: ["PTPKit", "CameraKit", "ImageKit", "LibRawBridge"],
++            dependencies: ["PTPKit", "CameraKit", "ImageKit", "ToolKit", "LibRawBridge"],
+             linkerSettings: [
+                 .linkedFramework("AppKit"),
+                 .linkedFramework("CoreServices"),
+@@ -75,7 +95,7 @@ let package = Package(
+         // the viewer's folder logic.
+         .executableTarget(
+             name: "RunTests",
+-            dependencies: ["PTPKit", "ImageKit"],
++            dependencies: ["PTPKit", "ImageKit", "ToolKit"],
+             path: "Tests"
+         ),
+     ],
+diff --git a/README.md b/README.md
+index 583fe57..2d77bdb 100644
+--- a/README.md
++++ b/README.md
+@@ -248,11 +248,12 @@ They include a full connect, shoot and download run against a simulated camera,
+ - `Sources/PTPKit`: the camera protocol and the tethering loop from PentaxTether, plus the side shots, camera info and clock commands the tools use. Foundation only, tested with a simulated camera (`Tests/PTPKitTests`, run by `swift run RunTests`). [docs/PROTOCOL.md](docs/PROTOCOL.md) lists each command.
+ - `Sources/CameraKit`: finding and opening the camera (`CameraBrowser`), sending commands through ImageCaptureCore (`ICCTransport`), and the log files.
+ - `Sources/ImageKit`: the viewer's folder logic (which files are photos, when a file has finished copying, RAW+JPEG pairs), tested in `Tests/ImageKitTests`. It also holds the live view analysis (histogram, peaking), the maker note reader for the shutter count, the hot pixel and dust finders, the health log's summary and CSV, the sharpness measure, the Pixel Shift merge and the star size measure.
++- `Sources/ToolKit`: the tools' work without their screens, shared with other apps built on this engine: reading photos into pixels for measuring (`PhotoPixels`), the body ID key (`BodySalt`), Hot Pixel Check's measuring, comparing and history (`HotPixelCheck`), and a camera connection for apps without the viewer (`CameraLink`). PTPKit, CameraKit, ImageKit and ToolKit are also library products, so another package can depend on them; a fix made here reaches every app on the engine.
+ - `ThirdParty/LibRaw`: LibRaw 0.22.3, unchanged, for reading the frames of Pixel Shift files. `ThirdParty/LibRawBridge` is the small C interface the app calls it through.
+ - `Sources/PentaxUtility`: the app.
+   - `App/`: the app, its settings, the sidebar and the list of tools.
+   - `Camera/CameraSession.swift`: the one object that owns the camera connection, so only one thing sends commands at a time. Every tool goes through it.
+-  - `Tools/`: one folder per tool (`Tether/`, `LiveView/`, `CameraInfo/`, `HotPixels/`, `DustCheck/`, `HealthLog/`, `AFFineTune/`, `FilmScan/`, `FocusStack/`, `LensTest/`, `PixelShift/`, `StarFocus/`), and `Shared/` for reading photos into pixels.
++  - `Tools/`: one folder per tool (`Tether/`, `LiveView/`, `CameraInfo/`, `HotPixels/`, `DustCheck/`, `HealthLog/`, `AFFineTune/`, `FilmScan/`, `FocusStack/`, `LensTest/`, `PixelShift/`, `StarFocus/`), and `Shared/` for the preview helper and series folders.
+   - `Viewer/`: the viewer window, folder watching and image decoding.
+ - `docs/screenshots/`: one screenshot per tool, used in this README.
+ 
+diff --git a/Sources/PentaxUtility/Camera/BodyRegistry.swift b/Sources/PentaxUtility/Camera/BodyRegistry.swift
+index 3c5c6ba..b76e0b2 100644
+--- a/Sources/PentaxUtility/Camera/BodyRegistry.swift
++++ b/Sources/PentaxUtility/Camera/BodyRegistry.swift
+@@ -1,46 +1,7 @@
+ import Foundation
+ import ImageKit
+ import PTPKit
+-
+-/// The key for body IDs: 32 random bytes made the first time they are
+-/// needed and kept in Application Support/PentaxUtility/BodySalt, readable
+-/// only by you. The serial number itself is never saved; only the ID made
+-/// from it with this key is. Deleting the file gives every camera a new ID,
+-/// so their histories start again under the new one.
+-enum BodySalt {
+-    static let value: Data = load()
+-
+-    /// Application Support/PentaxUtility, where the key and the camera list are kept.
+-    static let folder: URL = {
+-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+-            ?? FileManager.default.temporaryDirectory
+-        return support.appendingPathComponent("PentaxUtility", isDirectory: true)
+-    }()
+-
+-    static var file: URL { folder.appendingPathComponent("BodySalt") }
+-
+-    private static func load() -> Data {
+-        if let data = try? Data(contentsOf: file), data.count >= 16 { return data }
+-        let salt = BodyIdentity.makeSalt()
+-        let fm = FileManager.default
+-        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+-        // Made readable by you alone before the key goes in.
+-        if fm.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600]) {
+-            try? salt.write(to: file)
+-        }
+-        return salt
+-    }
+-
+-    /// The body ID for a serial read from a photo.
+-    static func bodyID(_ serial: CameraSerial?) -> String? {
+-        serial.flatMap { BodyIdentity.bodyID(serial: $0.value, salt: value) }
+-    }
+-
+-    /// The body ID for a serial the camera gave over USB.
+-    static func bodyID(_ serial: USBSerialNumber?) -> String? {
+-        serial.flatMap { BodyIdentity.bodyID(serial: $0.value, salt: value) }
+-    }
+-}
++import ToolKit
+ 
+ /// The camera bodies seen on this Mac, their names, and which older history
+ /// goes with which. Saved in Application Support/PentaxUtility/Bodies.json.
+@@ -49,7 +10,7 @@ final class BodyRegistry: ObservableObject {
+     @Published private(set) var directory = BodyDirectory()
+     @Published private(set) var message: String?
+ 
+-    private static var file: URL { BodySalt.folder.appendingPathComponent("Bodies.json") }
++    private static var file: URL { BodySalt.bodiesFile }
+ 
+     init() {
+         load()
+@@ -117,11 +78,6 @@ final class BodyRegistry: ObservableObject {
+     }
+ 
+     private func load() {
+-        guard let data = try? Data(contentsOf: Self.file) else { return }
+-        let decoder = JSONDecoder()
+-        decoder.dateDecodingStrategy = .iso8601
+-        if let saved = try? decoder.decode(BodyDirectory.self, from: data) {
+-            directory = saved
+-        }
++        directory = BodySalt.loadBodies()
+     }
+ }
+diff --git a/Sources/PentaxUtility/Tools/AFFineTune/AFFineTuneTool.swift b/Sources/PentaxUtility/Tools/AFFineTune/AFFineTuneTool.swift
+index b7252c5..3feed07 100644
+--- a/Sources/PentaxUtility/Tools/AFFineTune/AFFineTuneTool.swift
++++ b/Sources/PentaxUtility/Tools/AFFineTune/AFFineTuneTool.swift
+@@ -2,6 +2,7 @@ import Charts
+ import ImageKit
+ import PTPKit
+ import SwiftUI
++import ToolKit
+ 
+ /// Guides a series of test shots, one group per AF Fine Adjustment value you
+ /// set on the camera, and shows which value gave the sharpest result.
+diff --git a/Sources/PentaxUtility/Tools/AFFineTune/FineTuneModel.swift b/Sources/PentaxUtility/Tools/AFFineTune/FineTuneModel.swift
+index e731a5f..35c2d56 100644
+--- a/Sources/PentaxUtility/Tools/AFFineTune/FineTuneModel.swift
++++ b/Sources/PentaxUtility/Tools/AFFineTune/FineTuneModel.swift
+@@ -2,6 +2,7 @@ import CoreGraphics
+ import Foundation
+ import ImageKit
+ import PTPKit
++import ToolKit
+ 
+ /// One test shot and how sharp it measured.
+ struct FineTuneShot: Identifiable, Sendable {
+diff --git a/Sources/PentaxUtility/Tools/DustCheck/DustCheckModel.swift b/Sources/PentaxUtility/Tools/DustCheck/DustCheckModel.swift
+index 1412772..1c45017 100644
+--- a/Sources/PentaxUtility/Tools/DustCheck/DustCheckModel.swift
++++ b/Sources/PentaxUtility/Tools/DustCheck/DustCheckModel.swift
+@@ -2,6 +2,7 @@ import CoreGraphics
+ import Foundation
+ import ImageKit
+ import PTPKit
++import ToolKit
+ 
+ /// RAW photos are measured in linear light, with Apple's tone curve, local
+ /// tone map and lens corrections off.
+diff --git a/Sources/PentaxUtility/Tools/FilmScan/FilmConverter.swift b/Sources/PentaxUtility/Tools/FilmScan/FilmConverter.swift
+index df58a11..c7acd52 100644
+--- a/Sources/PentaxUtility/Tools/FilmScan/FilmConverter.swift
++++ b/Sources/PentaxUtility/Tools/FilmScan/FilmConverter.swift
+@@ -3,6 +3,7 @@ import CoreImage
+ import Foundation
+ import ImageIO
+ import ImageKit
++import ToolKit
+ import UniformTypeIdentifiers
+ 
+ /// A small linear copy of a photo, 3 values per pixel, top row first. Kept so
+diff --git a/Sources/PentaxUtility/Tools/HealthLog/HealthLogModel.swift b/Sources/PentaxUtility/Tools/HealthLog/HealthLogModel.swift
+index f07a3de..ba84137 100644
+--- a/Sources/PentaxUtility/Tools/HealthLog/HealthLogModel.swift
++++ b/Sources/PentaxUtility/Tools/HealthLog/HealthLogModel.swift
+@@ -2,6 +2,7 @@ import AppKit
+ import Foundation
+ import ImageKit
+ import PTPKit
++import ToolKit
+ import UniformTypeIdentifiers
+ 
+ /// Camera Health Log's history. CameraSession owns it, so a connection, a
+diff --git a/Sources/PentaxUtility/Tools/HotPixels/HotPixelModel.swift b/Sources/PentaxUtility/Tools/HotPixels/HotPixelModel.swift
+index 7f3b05f..9c8fb4b 100644
+--- a/Sources/PentaxUtility/Tools/HotPixels/HotPixelModel.swift
++++ b/Sources/PentaxUtility/Tools/HotPixels/HotPixelModel.swift
+@@ -1,46 +1,7 @@
+ import Foundation
+ import ImageKit
+ import PTPKit
+-
+-/// One saved hot pixel check. Kept on this Mac only, without the camera's
+-/// serial number; the body ID is a salted hash of it.
+-struct HotPixelRecord: Codable, Identifiable, Sendable, Equatable {
+-    var id: String { fileStem }
+-    var fileStem: String
+-    var date: Date
+-    var model: String
+-    var photoName: String
+-    var width: Int
+-    var height: Int
+-    var exposure: String?
+-    var iso: Int?
+-    var temperature: Int?
+-    /// Added in 0.9.0, so older checks don't have it.
+-    var shutterCount: Int?
+-    var sensitivity: String
+-    var threshold: Int
+-    var backgroundMean: Double
+-    var truncated: Bool
+-    var pixels: [HotPixel]
+-    /// Which body, from 0.9.6. nil on older checks and photos without a serial.
+-    var bodyID: String? = nil
+-
+-    var summaryLine: String {
+-        var parts = ["\(pixels.count)\(truncated ? "+" : "") hot pixels"]
+-        if let exposure { parts.append(exposure) }
+-        if let iso { parts.append("ISO \(iso)") }
+-        if let temperature { parts.append("\(temperature) °C") }
+-        return parts.joined(separator: " · ")
+-    }
+-}
+-
+-/// How the latest check compares with the one before it.
+-struct HotPixelComparison: Sendable, Equatable {
+-    var previousDate: Date
+-    var new: [HotPixel]
+-    var still: [HotPixel]
+-    var gone: [HotPixel]
+-}
++import ToolKit
+ 
+ /// Hot Pixel Check's state. CameraSession owns it, so a dark frame that
+ /// arrives while another tool is showing still gets measured.
+@@ -72,11 +33,8 @@ final class HotPixelModel: ObservableObject {
+         loadHistory()
+     }
+ 
+-    static let historyFolder: URL = {
+-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+-            ?? FileManager.default.temporaryDirectory
+-        return support.appendingPathComponent("PentaxUtility/HotPixels", isDirectory: true)
+-    }()
++    static let store = HotPixelHistoryStore.pentaxUtility
++    static var historyFolder: URL { store.folder }
+ 
+     // MARK: Taking a dark frame
+ 
+@@ -120,48 +78,23 @@ final class HotPixelModel: ObservableObject {
+         phase = .measuring(url.lastPathComponent)
+         let sensitivity = self.sensitivity
+         work = Task { @MainActor [weak self] in
+-            let outcome = await Task.detached(priority: .userInitiated) { () -> MeasureOutcome in
+-                HotPixelModel.measureFile(url, sensitivity: sensitivity)
++            let outcome = await Task.detached(priority: .userInitiated) { () -> HotPixelCheck.Outcome in
++                HotPixelCheck.measure(url, sensitivity: sensitivity)
+             }.value
+             guard let self, !Task.isCancelled else { return }
+             self.finish(outcome, url: url)
+         }
+     }
+ 
+-    private struct MeasureOutcome: Sendable {
+-        var scan: HotPixelScan?
+-        var facts: PhotoFacts
+-        var error: String?
+-    }
+-
+-    nonisolated private static func measureFile(_ url: URL, sensitivity: HotPixelFinder.Sensitivity) -> MeasureOutcome {
+-        let facts = PhotoPixels.facts(url)
+-        guard let image = PhotoPixels.image(url) else {
+-            return MeasureOutcome(scan: nil, facts: facts, error: "Couldn't open \(url.lastPathComponent) as a photo.")
+-        }
+-        guard let pixels = PhotoPixels.render(image) else {
+-            return MeasureOutcome(scan: nil, facts: facts, error: "Couldn't read the pixels of \(url.lastPathComponent).")
+-        }
+-        let scan = HotPixelFinder.scan(rgba: pixels.rgba, width: pixels.width, height: pixels.height, sensitivity: sensitivity)
+-        return MeasureOutcome(scan: scan, facts: facts, error: nil)
+-    }
+-
+-    private func finish(_ outcome: MeasureOutcome, url: URL) {
++    private func finish(_ outcome: HotPixelCheck.Outcome, url: URL) {
+         phase = .idle
+         guard let scan = outcome.scan else {
+             message = outcome.error ?? "Couldn't measure \(url.lastPathComponent)."
+             return
+         }
+-        let model = outcome.facts.model?.isEmpty == false ? outcome.facts.model! : "Unknown camera"
+-        let date = Date()
+-        let record = HotPixelRecord(fileStem: HotPixelModel.stem(for: date), date: date, model: model,
+-                                    photoName: url.lastPathComponent, width: scan.width, height: scan.height,
+-                                    exposure: outcome.facts.exposure, iso: outcome.facts.iso,
+-                                    temperature: outcome.facts.temperature, shutterCount: outcome.facts.shutterCount,
+-                                    sensitivity: sensitivity.title,
+-                                    threshold: scan.threshold, backgroundMean: scan.backgroundMean,
+-                                    truncated: scan.truncated, pixels: scan.pixels, bodyID: outcome.facts.bodyID)
+-        session?.bodies.note(record.bodyID, model: model)
++        let record = HotPixelCheck.record(scan: scan, facts: outcome.facts, photoName: url.lastPathComponent,
++                                          sensitivity: sensitivity)
++        session?.bodies.note(record.bodyID, model: record.model)
+         latest = record
+         if scan.looksLit {
+             // A lit photo would fill the history with false spots.
+@@ -170,10 +103,10 @@ final class HotPixelModel: ObservableObject {
+             session?.record("Hot pixel check: \(url.lastPathComponent) looks lit, not saved")
+             return
+         }
+-        let previous = history.first { sameBody($0, record) && $0.width == scan.width && $0.height == scan.height }
+-        if let previous {
+-            let result = HotPixelFinder.compare(scan.pixels, with: previous.pixels)
+-            comparison = HotPixelComparison(previousDate: previous.date, new: result.new, still: result.still, gone: result.gone)
++        let directory = bodyDirectory
++        if let previous = HotPixelCheck.previous(of: record, in: history,
++                                                 sameBody: { HotPixelCheck.sameBody($0, $1, directory: directory) }) {
++            comparison = HotPixelCheck.compare(record, with: previous)
+         } else {
+             comparison = nil
+         }
+@@ -186,22 +119,19 @@ final class HotPixelModel: ObservableObject {
+         latest = record
+         litWarning = false
+         message = nil
++        let directory = bodyDirectory
+         if let index = history.firstIndex(of: record),
+-           let previous = history[(index + 1)...].first(where: {
+-               sameBody($0, record) && $0.width == record.width && $0.height == record.height
+-           }) {
+-            let result = HotPixelFinder.compare(record.pixels, with: previous.pixels)
+-            comparison = HotPixelComparison(previousDate: previous.date, new: result.new, still: result.still, gone: result.gone)
++           let previous = HotPixelCheck.previous(of: record, in: Array(history[(index + 1)...]),
++                                                 sameBody: { HotPixelCheck.sameBody($0, $1, directory: directory) }) {
++            comparison = HotPixelCheck.compare(record, with: previous)
+         } else {
+             comparison = nil
+         }
+     }
+ 
+-    /// Whether two checks are of the same body: by body ID, and older checks
+-    /// by the body their model's older history goes with.
+-    private func sameBody(_ a: HotPixelRecord, _ b: HotPixelRecord) -> Bool {
+-        let directory = session?.bodies.directory ?? BodyDirectory()
+-        return directory.groupKey(model: a.model, bodyID: a.bodyID) == directory.groupKey(model: b.model, bodyID: b.bodyID)
++    /// Which bodies are the same, for matching a check with the one before it.
++    private var bodyDirectory: BodyDirectory {
++        session?.bodies.directory ?? BodyDirectory()
+     }
+ 
+     /// The name to show for a check's camera.
+@@ -212,19 +142,14 @@ final class HotPixelModel: ObservableObject {
+     // MARK: History
+ 
+     func delete(_ record: HotPixelRecord) {
+-        try? FileManager.default.removeItem(at: url(for: record))
++        Self.store.delete(record)
+         history.removeAll { $0 == record }
+         if latest == record { latest = nil; comparison = nil }
+     }
+ 
+     private func save(_ record: HotPixelRecord) {
+-        let target = url(for: record)
+         do {
+-            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+-            let encoder = JSONEncoder()
+-            encoder.dateEncodingStrategy = .iso8601
+-            encoder.outputFormatting = [.sortedKeys]
+-            try encoder.encode(record).write(to: target, options: .atomic)
++            try Self.store.save(record)
+             history.insert(record, at: 0)
+         } catch {
+             message = "Couldn't save this check: \(error.localizedDescription)"
+@@ -232,39 +157,10 @@ final class HotPixelModel: ObservableObject {
+     }
+ 
+     private func loadHistory() {
+-        let fm = FileManager.default
+-        let decoder = JSONDecoder()
+-        decoder.dateDecodingStrategy = .iso8601
+-        var records: [HotPixelRecord] = []
+-        let folders = (try? fm.contentsOfDirectory(at: Self.historyFolder, includingPropertiesForKeys: nil)) ?? []
+-        for folder in folders {
+-            let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+-            for file in files where file.pathExtension == "json" {
+-                if let data = try? Data(contentsOf: file), let record = try? decoder.decode(HotPixelRecord.self, from: data) {
+-                    records.append(record)
+-                }
+-            }
+-        }
+-        history = records.sorted { $0.date > $1.date }
++        history = Self.store.load()
+     }
+ 
+-    private func url(for record: HotPixelRecord) -> URL {
+-        Self.historyFolder
+-            .appendingPathComponent(HotPixelModel.folderName(record.model), isDirectory: true)
+-            .appendingPathComponent(record.fileStem + ".json")
+-    }
+-
+-    nonisolated static func folderName(_ model: String) -> String {
+-        let allowed = CharacterSet.alphanumerics
+-        let cleaned = model.unicodeScalars.map { allowed.contains($0) ? String($0) : "-" }.joined()
+-        let trimmed = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+-        return trimmed.isEmpty ? "Unknown" : trimmed
+-    }
+-
+-    nonisolated static func stem(for date: Date) -> String {
+-        let formatter = DateFormatter()
+-        formatter.locale = Locale(identifier: "en_US_POSIX")
+-        formatter.dateFormat = "yyyyMMdd-HHmmss"
+-        return formatter.string(from: date)
+-    }
++    // Other tools name their saved files the same way.
++    nonisolated static func folderName(_ model: String) -> String { HotPixelCheck.folderName(model) }
++    nonisolated static func stem(for date: Date) -> String { HotPixelCheck.stem(for: date) }
+ }
+diff --git a/Sources/PentaxUtility/Tools/HotPixels/HotPixelTool.swift b/Sources/PentaxUtility/Tools/HotPixels/HotPixelTool.swift
+index 87f4984..3c77f83 100644
+--- a/Sources/PentaxUtility/Tools/HotPixels/HotPixelTool.swift
++++ b/Sources/PentaxUtility/Tools/HotPixels/HotPixelTool.swift
+@@ -2,6 +2,7 @@ import AppKit
+ import ImageKit
+ import PTPKit
+ import SwiftUI
++import ToolKit
+ 
+ /// Takes or reads a dark frame, finds the pixels that stay bright, and
+ /// compares them with the previous check of the same camera.
+diff --git a/Sources/PentaxUtility/Tools/LensTest/LensTestModel.swift b/Sources/PentaxUtility/Tools/LensTest/LensTestModel.swift
+index 437047b..5732ae1 100644
+--- a/Sources/PentaxUtility/Tools/LensTest/LensTestModel.swift
++++ b/Sources/PentaxUtility/Tools/LensTest/LensTestModel.swift
+@@ -3,6 +3,7 @@ import CoreGraphics
+ import Foundation
+ import ImageKit
+ import PTPKit
++import ToolKit
+ import UniformTypeIdentifiers
+ 
+ /// One zone of one shot.
+diff --git a/Sources/PentaxUtility/Tools/Shared/PhotoPixels+Preview.swift b/Sources/PentaxUtility/Tools/Shared/PhotoPixels+Preview.swift
+new file mode 100644
+index 0000000..d488876
+--- /dev/null
++++ b/Sources/PentaxUtility/Tools/Shared/PhotoPixels+Preview.swift
+@@ -0,0 +1,11 @@
++import CoreGraphics
++import Foundation
++import ToolKit
++
++extension PhotoPixels {
++    /// A smaller copy for showing on screen. Kept in the app, since it uses
++    /// the viewer's decoder.
++    static func preview(_ url: URL, maxPixelSize: Int = 1600) -> CGImage? {
++        ImageDecoder.decode(url: url, maxPixelSize: maxPixelSize)?.image
++    }
++}
+diff --git a/Sources/PentaxUtility/Tools/StarFocus/StarFocusModel.swift b/Sources/PentaxUtility/Tools/StarFocus/StarFocusModel.swift
+index bab1ce8..f4ba3d8 100644
+--- a/Sources/PentaxUtility/Tools/StarFocus/StarFocusModel.swift
++++ b/Sources/PentaxUtility/Tools/StarFocus/StarFocusModel.swift
+@@ -4,6 +4,7 @@ import CoreImage
+ import Foundation
+ import ImageKit
+ import PTPKit
++import ToolKit
+ 
+ /// Star Focus Meter's state: star sizes measured from live view frames or
+ /// from test shots, the focus position, and the sweep that finds best focus.
+diff --git a/Sources/ToolKit/BodySalt.swift b/Sources/ToolKit/BodySalt.swift
+new file mode 100644
+index 0000000..f653b49
+--- /dev/null
++++ b/Sources/ToolKit/BodySalt.swift
+@@ -0,0 +1,57 @@
++import Foundation
++import ImageKit
++import PTPKit
++
++/// The key for body IDs: 32 random bytes made the first time they are
++/// needed and kept in Application Support/PentaxUtility/BodySalt, readable
++/// only by you. The serial number itself is never saved; only the ID made
++/// from it with this key is. Deleting the file gives every camera a new ID,
++/// so their histories start again under the new one.
++///
++/// Every app on this engine uses the same key, so a body has the same ID in
++/// each of them. (Moved from the app to ToolKit in 0.9.8.)
++public enum BodySalt {
++    public static let value: Data = load()
++
++    /// Application Support/PentaxUtility, where the key and the camera list are kept.
++    public static let folder: URL = {
++        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
++            ?? FileManager.default.temporaryDirectory
++        return support.appendingPathComponent("PentaxUtility", isDirectory: true)
++    }()
++
++    public static var file: URL { folder.appendingPathComponent("BodySalt") }
++
++    /// The camera list (names and nicknames) PentaxUtility keeps.
++    public static var bodiesFile: URL { folder.appendingPathComponent("Bodies.json") }
++
++    private static func load() -> Data {
++        if let data = try? Data(contentsOf: file), data.count >= 16 { return data }
++        let salt = BodyIdentity.makeSalt()
++        let fm = FileManager.default
++        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
++        // Made readable by you alone before the key goes in.
++        if fm.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600]) {
++            try? salt.write(to: file)
++        }
++        return salt
++    }
++
++    /// The body ID for a serial read from a photo.
++    public static func bodyID(_ serial: CameraSerial?) -> String? {
++        serial.flatMap { BodyIdentity.bodyID(serial: $0.value, salt: value) }
++    }
++
++    /// The body ID for a serial the camera gave over USB.
++    public static func bodyID(_ serial: USBSerialNumber?) -> String? {
++        serial.flatMap { BodyIdentity.bodyID(serial: $0.value, salt: value) }
++    }
++
++    /// The saved camera list, read only. Empty when there is none yet.
++    public static func loadBodies() -> BodyDirectory {
++        guard let data = try? Data(contentsOf: bodiesFile) else { return BodyDirectory() }
++        let decoder = JSONDecoder()
++        decoder.dateDecodingStrategy = .iso8601
++        return (try? decoder.decode(BodyDirectory.self, from: data)) ?? BodyDirectory()
++    }
++}
+diff --git a/Sources/ToolKit/CameraLink.swift b/Sources/ToolKit/CameraLink.swift
+new file mode 100644
+index 0000000..0ed6b07
+--- /dev/null
++++ b/Sources/ToolKit/CameraLink.swift
+@@ -0,0 +1,284 @@
++import CameraKit
++import Foundation
++@preconcurrency import ImageCaptureCore
++import PTPKit
++
++/// A camera connection without any screens or windows: finds a Pentax body
++/// on USB, starts the tethering engine in Pentax control mode, and takes
++/// side shots for tools. For apps on this engine other than PentaxUtility,
++/// whose own CameraSession also runs the viewer, basic mode downloads and
++/// interval shooting.
++///
++/// It follows CameraSession's steps (including trying control mode again
++/// once the camera has finished reading its card), so the next engine step
++/// is to move CameraSession onto it and keep one copy.
++@MainActor
++public final class CameraLink: ObservableObject {
++    public enum Mode: Equatable, Sendable {
++        case searching
++        case connecting
++        /// Full control through Pentax vendor commands.
++        case tethered
++        /// The camera answered but not in Pentax control mode. Side shots need control mode.
++        case basic
++        case stopped
++    }
++
++    @Published public private(set) var mode: Mode = .searching
++    @Published public private(set) var statusText = "Starting…"
++    @Published public private(set) var camera: CameraSummary?
++    @Published public private(set) var controls: [ExposureControl] = []
++    @Published public private(set) var captureState: CaptureState = .idle
++    @Published public private(set) var liveViewActive = false
++    @Published public private(set) var problem: String?
++
++    /// Called for every side shot the camera sends back.
++    public var onSideShot: ((SideShot, URL) -> Void)?
++    /// Called once a body is connected.
++    public var onConnected: ((CameraSummary) -> Void)?
++    /// Every log line, for the app's log view. Lines also go to `log`.
++    public var onLog: ((String) -> Void)?
++
++    public let log: FileLog
++    public let sideShotFolder: URL
++    /// Normal photos (not side shots) are saved here.
++    public var saveFolder: URL
++
++    private var browser: CameraBrowser?
++    private var device: ICCameraDevice?
++    private var engine: TetherEngine?
++    private var engineTask: Task<Void, Never>?
++    private var started = false
++    private var generation = 0
++    private var engineStartedBeforeCatalog = false
++    private var retriedAfterCatalog = false
++
++    /// How long to wait after stopping live view before a side shot, so the
++    /// mirror is down. Matches CameraSession.
++    public static let liveViewStopPause = 1.0
++
++    public init(saveFolder: URL, sideShotFolder: URL, log: FileLog = FileLog()) {
++        self.saveFolder = saveFolder
++        self.sideShotFolder = sideShotFolder
++        self.log = log
++    }
++
++    public var hasCamera: Bool { device != nil }
++    public var isTethered: Bool { mode == .tethered }
++
++    public func record(_ line: String) {
++        log.write(line)
++        onLog?(line)
++    }
++
++    // MARK: Lifecycle
++
++    public func start() {
++        guard !started else { return }
++        started = true
++        record(SystemInfo.summary)
++        SideShot.allCases.forEach(clearSideShotFiles)
++        let browser = CameraBrowser { [weak self] event in self?.handle(event) }
++        self.browser = browser
++        browser.start()
++    }
++
++    private func handle(_ event: CameraBrowser.Event) {
++        switch event {
++        case .log(let line):
++            record(line)
++        case .status(let text):
++            statusText = text
++        case .found(let cam):
++            device = cam
++            retriedAfterCatalog = false
++            mode = .connecting
++            record("Using \(cam.name ?? "camera"), USB product ID \(hex4(cam.usbProductID))")
++        case .sessionReady(let cam):
++            startEngine(on: cam)
++        case .catalogComplete:
++            retryVendorModeIfCameraWasBusy()
++        case .sessionFailed(let message):
++            mode = .stopped
++            statusText = "Couldn't open the camera"
++            // Most often another app (PentaxUtility, Image Capture, Photos)
++            // already has the camera open.
++            showProblem(message + " If PentaxUtility or another photo app is open, quit it and choose Reconnect.")
++        case .removed:
++            record("Camera disconnected")
++            engineTask?.cancel()
++            let oldEngine = engine
++            Task { await oldEngine?.stop() }
++            engine = nil
++            generation += 1
++            device = nil
++            camera = nil
++            controls = []
++            captureState = .idle
++            liveViewActive = false
++            mode = .searching
++            statusText = "Looking for a Pentax camera on USB…"
++        case .itemsAdded:
++            // Basic mode downloads are PentaxUtility's job.
++            break
++        }
++    }
++
++    private func retryVendorModeIfCameraWasBusy() {
++        guard mode == .basic, engineStartedBeforeCatalog, !retriedAfterCatalog,
++              browser?.catalogComplete == true, camera?.model != nil else { return }
++        retriedAfterCatalog = true
++        record("The camera finished reading its card; trying Pentax control mode again")
++        reconnect()
++    }
++
++    private func startEngine(on cam: ICCameraDevice) {
++        engineTask?.cancel()
++        engineStartedBeforeCatalog = browser?.catalogComplete != true
++        let logLine: @Sendable (String) -> Void = { [weak self] line in
++            Task { @MainActor in self?.record(line) }
++        }
++        let transport = LoggingTransport(ICCTransport(camera: cam), log: logLine)
++        generation += 1
++        let myGeneration = generation
++        let engine = TetherEngine(transport: transport, usbProductID: Int(cam.usbProductID), config: engineConfig(),
++                                  log: logLine,
++                                  emit: { [weak self] event in
++                                      Task { @MainActor in self?.handle(event, generation: myGeneration) }
++                                  })
++        self.engine = engine
++        mode = .connecting
++        engineTask = Task.detached { await engine.run() }
++    }
++
++    private func engineConfig() -> EngineConfig {
++        EngineConfig(folder: saveFolder, sideShotFolder: sideShotFolder)
++    }
++
++    private func handle(_ event: TetherEvent, generation eventGeneration: Int) {
++        guard eventGeneration == generation else { return }
++        switch event {
++        case .status(let text):
++            statusText = text
++        case .connected(let summary):
++            camera = summary
++            mode = summary.vendorMode ? .tethered : .basic
++            statusText = summary.vendorMode ? "Ready" : "Connected, but not in Pentax control mode"
++            onConnected?(summary)
++            if !summary.vendorMode { retryVendorModeIfCameraWasBusy() }
++        case .controls(let list):
++            controls = list
++        case .capture(let state):
++            captureState = state
++        case .sideShotSaved(let kind, let photo):
++            record("\(kind.what) ready: \(photo.url.lastPathComponent)")
++            onSideShot?(kind, photo.url)
++        case .liveViewActive(let on):
++            liveViewActive = on
++        case .problem(let message):
++            showProblem(message)
++        case .stopped(let reason):
++            liveViewActive = false
++            captureState = .idle
++            if let reason { showProblem(reason + " Choose Reconnect to try again.") }
++            mode = .stopped
++            statusText = "Not connected"
++            engine = nil
++        case .conditions, .photoSaved, .cameraInfo, .clock, .liveViewFrame, .stuckPhoto, .diagnosticsReport:
++            break
++        }
++    }
++
++    public func showProblem(_ message: String) {
++        problem = message
++        record("PROBLEM: \(message)")
++    }
++
++    public func dismissProblem() { problem = nil }
++
++    // MARK: Commands
++
++    public func set(_ control: ExposureControl, to value: Int64) {
++        record("Setting \(control.title) to \(ExposureControl.label(control.kind, value, allowed: control.allowed))")
++        Task { await engine?.enqueue(.setProperty(code: control.code, value: value)) }
++    }
++
++    /// Takes a photo for a tool, stopping live view first. Returns false when
++    /// the camera isn't in Pentax control mode.
++    @discardableResult
++    public func takeSideShot(_ kind: SideShot, autofocus: Bool, clearFirst: Bool = true) -> Bool {
++        guard isTethered, let engine else {
++            showProblem("This needs a camera in Pentax control mode.")
++            return false
++        }
++        if clearFirst { clearSideShotFiles(kind) }
++        record("Taking \(kind.what.prefix(1).lowercased() + kind.what.dropFirst())")
++        let wasLive = liveViewActive
++        Task {
++            if wasLive {
++                await engine.enqueue(.liveView(false))
++                await engine.enqueue(.pause(seconds: Self.liveViewStopPause))
++            }
++            await engine.enqueue(.sideShot(kind, autofocus: autofocus))
++        }
++        return true
++    }
++
++    public func clearSideShotFiles(_ kind: SideShot) {
++        let fm = FileManager.default
++        let folder = engineConfig().folder(for: kind)
++        guard let items = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
++        for item in items { try? fm.removeItem(at: item) }
++    }
++
++    public func reconnect() {
++        record("Reconnecting")
++        problem = nil
++        let oldTask = engineTask
++        let oldEngine = engine
++        engine = nil
++        generation += 1
++        Task { @MainActor in
++            await oldEngine?.stop()
++            _ = await oldTask?.value
++            if let device = self.device {
++                self.mode = .connecting
++                if device.hasOpenSession {
++                    self.startEngine(on: device)
++                } else {
++                    self.browser?.reopen()
++                }
++            } else {
++                self.mode = .searching
++                self.statusText = "Looking for a Pentax camera on USB…"
++            }
++        }
++    }
++
++    /// Leaves live view and vendor mode before the app quits, so the camera
++    /// goes back to normal. Gives up after 4 seconds.
++    public func shutdown(then done: @escaping @MainActor () -> Void) {
++        SideShot.allCases.forEach(clearSideShotFiles)
++        guard let engine, let task = engineTask else {
++            browser?.closeSession()
++            log.flush()
++            Task { @MainActor in done() }
++            return
++        }
++        record("Quitting: returning the camera to normal")
++        Task { @MainActor in
++            await engine.stop()
++            let finished = await withTaskGroup(of: Bool.self, returning: Bool.self) { group in
++                group.addTask { _ = await task.value; return true }
++                group.addTask { try? await Task.sleep(nanoseconds: 4_000_000_000); return false }
++                let first = await group.next() ?? false
++                group.cancelAll()
++                return first
++            }
++            if !finished { self.record("Camera didn't answer in time; quitting anyway") }
++            self.browser?.closeSession()
++            self.log.flush()
++            done()
++        }
++    }
++}
+diff --git a/Sources/ToolKit/HotPixelCheck.swift b/Sources/ToolKit/HotPixelCheck.swift
+new file mode 100644
+index 0000000..b56f602
+--- /dev/null
++++ b/Sources/ToolKit/HotPixelCheck.swift
+@@ -0,0 +1,196 @@
++import Foundation
++import ImageKit
++
++/// One saved hot pixel check. Kept on this Mac only, without the camera's
++/// serial number; the body ID is a salted hash of it.
++/// (Moved from the app to ToolKit in 0.9.8; the saved JSON is unchanged.)
++public struct HotPixelRecord: Codable, Identifiable, Sendable, Equatable {
++    public var id: String { fileStem }
++    public var fileStem: String
++    public var date: Date
++    public var model: String
++    public var photoName: String
++    public var width: Int
++    public var height: Int
++    public var exposure: String?
++    public var iso: Int?
++    public var temperature: Int?
++    /// Added in 0.9.0, so older checks don't have it.
++    public var shutterCount: Int?
++    public var sensitivity: String
++    public var threshold: Int
++    public var backgroundMean: Double
++    public var truncated: Bool
++    public var pixels: [HotPixel]
++    /// Which body, from 0.9.6. nil on older checks and photos without a serial.
++    public var bodyID: String? = nil
++
++    public init(fileStem: String, date: Date, model: String, photoName: String, width: Int, height: Int,
++                exposure: String?, iso: Int?, temperature: Int?, shutterCount: Int?, sensitivity: String,
++                threshold: Int, backgroundMean: Double, truncated: Bool, pixels: [HotPixel], bodyID: String? = nil) {
++        self.fileStem = fileStem
++        self.date = date
++        self.model = model
++        self.photoName = photoName
++        self.width = width
++        self.height = height
++        self.exposure = exposure
++        self.iso = iso
++        self.temperature = temperature
++        self.shutterCount = shutterCount
++        self.sensitivity = sensitivity
++        self.threshold = threshold
++        self.backgroundMean = backgroundMean
++        self.truncated = truncated
++        self.pixels = pixels
++        self.bodyID = bodyID
++    }
++
++    public var summaryLine: String {
++        var parts = ["\(pixels.count)\(truncated ? "+" : "") hot pixels"]
++        if let exposure { parts.append(exposure) }
++        if let iso { parts.append("ISO \(iso)") }
++        if let temperature { parts.append("\(temperature) °C") }
++        return parts.joined(separator: " · ")
++    }
++}
++
++/// How a check compares with the one before it.
++public struct HotPixelComparison: Sendable, Equatable {
++    public var previousDate: Date
++    public var new: [HotPixel]
++    public var still: [HotPixel]
++    public var gone: [HotPixel]
++
++    public init(previousDate: Date, new: [HotPixel], still: [HotPixel], gone: [HotPixel]) {
++        self.previousDate = previousDate
++        self.new = new
++        self.still = still
++        self.gone = gone
++    }
++}
++
++/// Hot Pixel Check's work without any screen: measuring a dark frame,
++/// making the record, and comparing it with an earlier check. Both apps on
++/// this engine use it, so a fix here reaches each of them.
++public enum HotPixelCheck {
++    public struct Outcome: Sendable {
++        public var scan: HotPixelScan?
++        public var facts: PhotoFacts
++        public var error: String?
++    }
++
++    /// Measures a dark frame file. Slow for big RAW files, so call it off
++    /// the main thread.
++    public static func measure(_ url: URL, sensitivity: HotPixelFinder.Sensitivity) -> Outcome {
++        let facts = PhotoPixels.facts(url)
++        guard let image = PhotoPixels.image(url) else {
++            return Outcome(scan: nil, facts: facts, error: "Couldn't open \(url.lastPathComponent) as a photo.")
++        }
++        guard let pixels = PhotoPixels.render(image) else {
++            return Outcome(scan: nil, facts: facts, error: "Couldn't read the pixels of \(url.lastPathComponent).")
++        }
++        let scan = HotPixelFinder.scan(rgba: pixels.rgba, width: pixels.width, height: pixels.height, sensitivity: sensitivity)
++        return Outcome(scan: scan, facts: facts, error: nil)
++    }
++
++    /// The record for a finished scan.
++    public static func record(scan: HotPixelScan, facts: PhotoFacts, photoName: String,
++                              sensitivity: HotPixelFinder.Sensitivity, date: Date = Date()) -> HotPixelRecord {
++        let model = facts.model?.isEmpty == false ? facts.model! : "Unknown camera"
++        return HotPixelRecord(fileStem: stem(for: date), date: date, model: model,
++                              photoName: photoName, width: scan.width, height: scan.height,
++                              exposure: facts.exposure, iso: facts.iso,
++                              temperature: facts.temperature, shutterCount: facts.shutterCount,
++                              sensitivity: sensitivity.title,
++                              threshold: scan.threshold, backgroundMean: scan.backgroundMean,
++                              truncated: scan.truncated, pixels: scan.pixels, bodyID: facts.bodyID)
++    }
++
++    /// The newest check in `history` (newest first) that is of the same body
++    /// and the same picture size as `record`, other than `record` itself.
++    public static func previous(of record: HotPixelRecord, in history: [HotPixelRecord],
++                                sameBody: (HotPixelRecord, HotPixelRecord) -> Bool) -> HotPixelRecord? {
++        let older = history.drop(while: { $0.date >= record.date })
++        return older.first { $0 != record && sameBody($0, record) && $0.width == record.width && $0.height == record.height }
++    }
++
++    public static func compare(_ record: HotPixelRecord, with previous: HotPixelRecord) -> HotPixelComparison {
++        let result = HotPixelFinder.compare(record.pixels, with: previous.pixels)
++        return HotPixelComparison(previousDate: previous.date, new: result.new, still: result.still, gone: result.gone)
++    }
++
++    /// Whether two checks are of the same body: by body ID, and older checks
++    /// by the body their model's older history goes with.
++    public static func sameBody(_ a: HotPixelRecord, _ b: HotPixelRecord, directory: BodyDirectory) -> Bool {
++        directory.groupKey(model: a.model, bodyID: a.bodyID) == directory.groupKey(model: b.model, bodyID: b.bodyID)
++    }
++
++    public static func folderName(_ model: String) -> String {
++        let allowed = CharacterSet.alphanumerics
++        let cleaned = model.unicodeScalars.map { allowed.contains($0) ? String($0) : "-" }.joined()
++        let trimmed = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
++        return trimmed.isEmpty ? "Unknown" : trimmed
++    }
++
++    public static func stem(for date: Date) -> String {
++        let formatter = DateFormatter()
++        formatter.locale = Locale(identifier: "en_US_POSIX")
++        formatter.dateFormat = "yyyyMMdd-HHmmss"
++        return formatter.string(from: date)
++    }
++}
++
++/// Saved hot pixel checks: one JSON file per check, in a folder per camera
++/// model under `folder`.
++public struct HotPixelHistoryStore: Sendable {
++    public let folder: URL
++
++    public init(folder: URL) {
++        self.folder = folder
++    }
++
++    /// Application Support/PentaxUtility/HotPixels, where PentaxUtility keeps its checks.
++    public static let pentaxUtility: HotPixelHistoryStore = {
++        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
++            ?? FileManager.default.temporaryDirectory
++        return HotPixelHistoryStore(folder: support.appendingPathComponent("PentaxUtility/HotPixels", isDirectory: true))
++    }()
++
++    public func url(for record: HotPixelRecord) -> URL {
++        folder
++            .appendingPathComponent(HotPixelCheck.folderName(record.model), isDirectory: true)
++            .appendingPathComponent(record.fileStem + ".json")
++    }
++
++    public func save(_ record: HotPixelRecord) throws {
++        let target = url(for: record)
++        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
++        let encoder = JSONEncoder()
++        encoder.dateEncodingStrategy = .iso8601
++        encoder.outputFormatting = [.sortedKeys]
++        try encoder.encode(record).write(to: target, options: .atomic)
++    }
++
++    public func delete(_ record: HotPixelRecord) {
++        try? FileManager.default.removeItem(at: url(for: record))
++    }
++
++    /// Every saved check, newest first.
++    public func load() -> [HotPixelRecord] {
++        let fm = FileManager.default
++        let decoder = JSONDecoder()
++        decoder.dateDecodingStrategy = .iso8601
++        var records: [HotPixelRecord] = []
++        let folders = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
++        for sub in folders {
++            let files = (try? fm.contentsOfDirectory(at: sub, includingPropertiesForKeys: nil)) ?? []
++            for file in files where file.pathExtension == "json" {
++                if let data = try? Data(contentsOf: file), let record = try? decoder.decode(HotPixelRecord.self, from: data) {
++                    records.append(record)
++                }
++            }
++        }
++        return records.sorted { $0.date > $1.date }
++    }
++}
+diff --git a/Sources/PentaxUtility/Tools/Shared/PhotoPixels.swift b/Sources/ToolKit/PhotoPixels.swift
+similarity index 87%
+rename from Sources/PentaxUtility/Tools/Shared/PhotoPixels.swift
+rename to Sources/ToolKit/PhotoPixels.swift
+index dd43186..c8f6a94 100644
+--- a/Sources/PentaxUtility/Tools/Shared/PhotoPixels.swift
++++ b/Sources/ToolKit/PhotoPixels.swift
+@@ -1,3 +1,6 @@
++// Moved from the app to ToolKit in 0.9.8, so PentaxUtility and other apps on
++// the same engine render and read photos the same way.
++
+ import CoreGraphics
+ import CoreImage
+ import Foundation
+@@ -5,13 +8,19 @@ import ImageIO
+ import ImageKit
+ 
+ /// 8-bit RGBA pixels, top row first.
+-struct PhotoPixelData: Sendable {
+-    let width: Int
+-    let height: Int
+-    let rgba: [UInt8]
++public struct PhotoPixelData: Sendable {
++    public let width: Int
++    public let height: Int
++    public let rgba: [UInt8]
++
++    public init(width: Int, height: Int, rgba: [UInt8]) {
++        self.width = width
++        self.height = height
++        self.rgba = rgba
++    }
+ 
+     /// Brightness of each pixel, 0 to 255.
+-    var luma: [UInt8] {
++    public var luma: [UInt8] {
+         var out = [UInt8](repeating: 0, count: width * height)
+         rgba.withUnsafeBufferPointer { p in
+             for i in 0..<(width * height) {
+@@ -24,29 +33,31 @@ struct PhotoPixelData: Sendable {
+ }
+ 
+ /// What the measuring tools need to know about a photo besides its pixels.
+-struct PhotoFacts: Sendable {
+-    var model: String?
+-    var exposure: String?
+-    var iso: Int?
+-    var temperature: Int?
++public struct PhotoFacts: Sendable {
++    public var model: String?
++    public var exposure: String?
++    public var iso: Int?
++    public var temperature: Int?
+     /// The shutter count from the Pentax maker notes.
+-    var shutterCount: Int?
+-    var fNumber: Double?
+-    var focalLength: Double?
+-    var lens: String?
++    public var shutterCount: Int?
++    public var fNumber: Double?
++    public var focalLength: Double?
++    public var lens: String?
+     /// Which body took it: a salted hash of the serial number in the file,
+     /// never the serial itself. nil when the file has no serial.
+-    var bodyID: String?
++    public var bodyID: String?
++
++    public init() {}
+ 
+     /// The aperture as the camera shows it, like f/5.6.
+-    var apertureLabel: String? {
++    public var apertureLabel: String? {
+         guard let fNumber, fNumber > 0 else { return nil }
+         return fNumber >= 10 ? String(format: "f/%.0f", fNumber) : String(format: "f/%g", (fNumber * 10).rounded() / 10)
+     }
+ }
+ 
+ /// How a RAW file is rendered for measuring.
+-enum RawRendering: String, Sendable {
++public enum RawRendering: String, Sendable {
+     /// Apple's usual rendering (tone curve, local tone map and lens corrections
+     /// as macOS applies them), less noise reduction and sharpening. Hot Pixel
+     /// Check's brightness bands and saved history were set on it, and AF
+@@ -61,14 +72,14 @@ enum RawRendering: String, Sendable {
+ /// Turns a photo into pixels for measuring. RAW files are rendered with noise
+ /// reduction and sharpening turned off, so a single bright pixel isn't
+ /// smoothed away and sharpness isn't faked.
+-enum PhotoPixels {
++public enum PhotoPixels {
+     private static let context = CIContext(options: [.cacheIntermediates: false])
+     private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+     /// About 61 megapixels, a bit above the largest Pentax sensor.
+-    static let maximumPixels = 64_000_000
++    public static let maximumPixels = 64_000_000
+ 
+     /// JPEG and TIFF files are read as they are, whatever `rendering` says.
+-    static func image(_ url: URL, rendering: RawRendering = .camera) -> CIImage? {
++    public static func image(_ url: URL, rendering: RawRendering = .camera) -> CIImage? {
+         if ImageFormats.isRaw(url), let raw = CIRAWFilter(imageURL: url) {
+             if raw.isLuminanceNoiseReductionSupported { raw.luminanceNoiseReductionAmount = 0 }
+             if raw.isColorNoiseReductionSupported { raw.colorNoiseReductionAmount = 0 }
+@@ -92,7 +103,7 @@ enum PhotoPixels {
+ 
+     /// The pixels of `image`, or of the part `crop` covers. `crop` is in
+     /// fractions of the picture, measured from the top left.
+-    static func render(_ image: CIImage, crop: CGRect? = nil) -> PhotoPixelData? {
++    public static func render(_ image: CIImage, crop: CGRect? = nil) -> PhotoPixelData? {
+         let extent = image.extent
+         guard extent.width.isFinite, extent.height.isFinite, extent.width >= 3, extent.height >= 3 else { return nil }
+         var area = extent
+@@ -121,7 +132,7 @@ enum PhotoPixels {
+ 
+     /// The whole picture rendered once, so measuring several places in a RAW
+     /// file decodes it only once.
+-    static func renderWhole(_ image: CIImage) -> CGImage? {
++    public static func renderWhole(_ image: CIImage) -> CGImage? {
+         let extent = image.extent.integral
+         guard extent.width.isFinite, extent.height.isFinite, extent.width >= 3, extent.height >= 3,
+               Int(extent.width) * Int(extent.height) <= maximumPixels else { return nil }
+@@ -130,7 +141,7 @@ enum PhotoPixels {
+ 
+     /// The pixels of the part of an already rendered picture that `crop`
+     /// covers, in fractions of the picture from the top left.
+-    static func pixels(of whole: CGImage, crop: CGRect) -> PhotoPixelData? {
++    public static func pixels(of whole: CGImage, crop: CGRect) -> PhotoPixelData? {
+         let w = CGFloat(whole.width), h = CGFloat(whole.height)
+         let area = CGRect(x: crop.minX * w, y: crop.minY * h, width: crop.width * w, height: crop.height * h)
+             .integral.intersection(CGRect(x: 0, y: 0, width: w, height: h))
+@@ -150,7 +161,7 @@ enum PhotoPixels {
+ 
+     /// A square patch around `point` (fractions from the top left), its side
+     /// `fraction` of the photo's longer edge, as fractions of the photo.
+-    static func patch(around point: CGPoint, in extent: CGRect, fraction: CGFloat) -> CGRect {
++    public static func patch(around point: CGPoint, in extent: CGRect, fraction: CGFloat) -> CGRect {
+         let w = max(1, extent.width), h = max(1, extent.height)
+         let side = max(w, h) * fraction
+         let fw = min(1, side / w), fh = min(1, side / h)
+@@ -160,7 +171,7 @@ enum PhotoPixels {
+     }
+ 
+     /// A smaller copy of an already rendered picture, for showing on screen.
+-    static func scaled(_ whole: CGImage, maxPixelSize: Int) -> CGImage? {
++    public static func scaled(_ whole: CGImage, maxPixelSize: Int) -> CGImage? {
+         let longest = max(whole.width, whole.height)
+         guard longest > 0 else { return nil }
+         let factor = min(1, Double(maxPixelSize) / Double(longest))
+@@ -173,12 +184,7 @@ enum PhotoPixels {
+         return bitmap.makeImage()
+     }
+ 
+-    /// A smaller copy for showing on screen.
+-    static func preview(_ url: URL, maxPixelSize: Int = 1600) -> CGImage? {
+-        ImageDecoder.decode(url: url, maxPixelSize: maxPixelSize)?.image
+-    }
+-
+-    static func facts(_ url: URL) -> PhotoFacts {
++    public static func facts(_ url: URL) -> PhotoFacts {
+         var facts = PhotoFacts()
+         if let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
+diff --git a/Tests/Support/main.swift b/Tests/Support/main.swift
+index 6f30b00..4c8fdfd 100644
+--- a/Tests/Support/main.swift
++++ b/Tests/Support/main.swift
+@@ -146,7 +146,9 @@ await runTest("LensTestReportTests.testFailureAndPixelShiftAreSaid") { LensTestR
+ await runTest("LensTestReportTests.testEveryZoneHasATitle") { LensTestReportTests().testEveryZoneHasATitle() }
+ await runTest("LensTestReportTests.testDarkPaperIsCalledUnderexposed") { LensTestReportTests().testDarkPaperIsCalledUnderexposed() }
+ await runTest("LensTestReportTests.testShutterFollowsTheAperture") { LensTestReportTests().testShutterFollowsTheAperture() }
++await runTest("HotPixelCheckTests.testHistoryStoreSavesAndLoadsNewestFirst") { try HotPixelCheckTests().testHistoryStoreSavesAndLoadsNewestFirst() }
++await runTest("HotPixelCheckTests.testPreviousIsTheSameBodyAndSize") { HotPixelCheckTests().testPreviousIsTheSameBodyAndSize() }
+ 
+ let failures = TestLog.shared.failureCount
+-print(failures == 0 ? "All 140 tests passed" : "\(failures) checks failed")
++print(failures == 0 ? "All 142 tests passed" : "\(failures) checks failed")
+ exit(failures == 0 ? 0 : 1)
+diff --git a/Tests/ToolKitTests/HotPixelCheckTests.swift b/Tests/ToolKitTests/HotPixelCheckTests.swift
+new file mode 100644
+index 0000000..325b166
+--- /dev/null
++++ b/Tests/ToolKitTests/HotPixelCheckTests.swift
+@@ -0,0 +1,46 @@
++import Foundation
++import ImageKit
++import ToolKit
++
++private func check(_ stem: String, minutesAgo: Double, model: String = "PENTAX K-1", bodyID: String? = "body-a",
++                   width: Int = 100, pixels: [HotPixel]) -> HotPixelRecord {
++    HotPixelRecord(fileStem: stem, date: Date(timeIntervalSince1970: 1_800_000_000 - minutesAgo * 60), model: model,
++                   photoName: "\(stem).PEF", width: width, height: 80, exposure: "30 s", iso: 1600, temperature: 24,
++                   shutterCount: nil, sensitivity: "Medium", threshold: 40, backgroundMean: 6, truncated: false,
++                   pixels: pixels, bodyID: bodyID)
++}
++
++final class HotPixelCheckTests: XCTestCase {
++    func testHistoryStoreSavesAndLoadsNewestFirst() throws {
++        let folder = FileManager.default.temporaryDirectory
++            .appendingPathComponent("HotPixelCheckTests-\(UUID().uuidString)", isDirectory: true)
++        defer { try? FileManager.default.removeItem(at: folder) }
++        let store = HotPixelHistoryStore(folder: folder)
++        let older = check("older", minutesAgo: 60, pixels: [HotPixel(x: 10, y: 10, level: 200)])
++        let newer = check("newer", minutesAgo: 1, pixels: [HotPixel(x: 10, y: 10, level: 210), HotPixel(x: 50, y: 40, level: 90)])
++        try store.save(older)
++        try store.save(newer)
++        let loaded = store.load()
++        XCTAssertEqual(loaded.map(\.fileStem), ["newer", "older"])
++        XCTAssertEqual(loaded.first, newer)
++        store.delete(older)
++        XCTAssertEqual(store.load().map(\.fileStem), ["newer"])
++    }
++
++    func testPreviousIsTheSameBodyAndSize() {
++        let latest = check("latest", minutesAgo: 0, pixels: [HotPixel(x: 10, y: 10, level: 200), HotPixel(x: 50, y: 40, level: 90)])
++        let otherBody = check("other", minutesAgo: 5, bodyID: "body-b", pixels: [])
++        let otherSize = check("size", minutesAgo: 10, width: 120, pixels: [])
++        let match = check("match", minutesAgo: 20, pixels: [HotPixel(x: 11, y: 10, level: 190), HotPixel(x: 70, y: 70, level: 150)])
++        let history = [latest, otherBody, otherSize, match]
++        let directory = BodyDirectory()
++        let previous = HotPixelCheck.previous(of: latest, in: history) { HotPixelCheck.sameBody($0, $1, directory: directory) }
++        XCTAssertEqual(previous?.fileStem, "match")
++        if let previous {
++            let comparison = HotPixelCheck.compare(latest, with: previous)
++            XCTAssertEqual(comparison.new.count, 1)
++            XCTAssertEqual(comparison.still.count, 1)
++            XCTAssertEqual(comparison.gone.count, 1)
++        }
++    }
++}
+-- 
+2.43.0
+
