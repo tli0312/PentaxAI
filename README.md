@@ -54,7 +54,7 @@ itself is never needed.
    ```sh
    cd ~/Code/PentaxAI
    bash scripts/build-app.sh
-   swift run RunTests
+   swift run PentaxAITests
    ```
    The app lands in `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
@@ -105,7 +105,7 @@ committed.
   model only used numbers it was given.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link and
   report screens.
-- `Tests`: run with `swift run RunTests`. The AI tests use a fake server.
+- `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, and the privacy check.
 - `engine-patches`: the PentaxUtility change this needs, until it's merged
   there.

@@ -1,7 +1,7 @@
 import Foundation
 
 // A tiny stand-in for the parts of XCTest these tests use, so they run with
-// only the Xcode Command Line Tools (which have no XCTest): `swift run RunTests`.
+// only the Xcode Command Line Tools (which have no XCTest): `swift run PentaxAITests`.
 // The test files are written as XCTest tests, so they can move back to
 // XCTest or Swift Testing later with no changes beyond the import.
 

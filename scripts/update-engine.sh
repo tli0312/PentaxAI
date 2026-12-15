@@ -51,5 +51,5 @@ fi
 echo "==> PentaxUtility tests"
 (cd "$ENGINE" && swift run RunTests)
 echo "==> PentaxAI tests"
-swift run RunTests
+swift run PentaxAITests
 echo "==> Engine updated. Build PentaxAI in Xcode or with scripts/build-app.sh."

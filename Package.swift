@@ -17,7 +17,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "PentaxAI", targets: ["PentaxAI"]),
-        .executable(name: "RunTests", targets: ["RunTests"]),
+        .executable(name: "PentaxAITests", targets: ["PentaxAITests"]),
     ],
     dependencies: [
         .package(path: "../PentaxUtility"),
@@ -58,11 +58,13 @@ let package = Package(
             ]
         ),
 
-        // The tests, as a small program: `swift run RunTests`. No XCTest
+        // The tests, as a small program: `swift run PentaxAITests`. No XCTest
         // needed, so it runs with only the Command Line Tools. The AI tests
         // use a fake server; no network or camera is needed.
         .executableTarget(
-            name: "RunTests",
+            // Named apart from PentaxUtility's RunTests: target names must be
+            // unique across both packages.
+            name: "PentaxAITests",
             dependencies: [
                 "AIClient",
                 "Reports",

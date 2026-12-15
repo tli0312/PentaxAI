@@ -1,7 +1,7 @@
 import Foundation
 
 // Runs every test and exits with 1 if any check failed.
-// Usage: swift run RunTests   (no camera, network or AI server needed)
+// Usage: swift run PentaxAITests   (no camera, network or AI server needed)
 
 print("PentaxAI tests")
 await runTest("AIClientTests.testModelListSendsTheKey") { try await AIClientTests().testModelListSendsTheKey() }
