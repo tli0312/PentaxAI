@@ -64,7 +64,7 @@ public struct ManualAnswer: Codable, Sendable, Equatable {
         do {
             var answer = try JSONDecoder().decode(ManualAnswer.self, from: Data(String(text[start...end]).utf8))
             answer.answer = answer.answer.trimmingCharacters(in: .whitespacesAndNewlines)
-            answer.steps = answer.steps.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            answer.steps = answer.steps.map(ManualPrompt.cleanStep).filter { !$0.isEmpty }
             return answer
         } catch {
             throw ManualProblem.notJSON
@@ -146,13 +146,23 @@ public enum ManualOutcome: Sendable, Equatable {
 
 /// The prompt for a manual question.
 public enum ManualPrompt {
-    public static let version = 2
+    public static let version = 3
+
+    /// A step without the number or bullet the model sometimes writes in
+    /// front of it, since the app numbers the steps itself: "1. Press MENU"
+    /// and "Step 2: Press OK" lose their numbers, "1.5 stops" keeps it.
+    public static func cleanStep(_ step: String) -> String {
+        let trimmed = step.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^(?:(?:step\s*)?\d+\s*[.):]|[-•*])\s+"#
+        guard let range = trimmed.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return trimmed }
+        return String(trimmed[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     public static let system = """
         You answer questions about Pentax cameras for the camera's owner, using only the numbered manual excerpts \
         you are given. Use only facts that are in the excerpts, never what you know about other cameras. Put the \
         excerpt number in brackets, like [2], after each claim, and list every excerpt you used in "citations". Give \
-        the menu path or button presses as "steps", one per item, naming menus and options exactly as the manual \
+        the menu path or button presses as "steps", one per item without a number in front, naming menus and options exactly as the manual \
         writes them. Plain words, no more than five sentences. \
         Where an excerpt shows [icon], the manual has a picture of a button or dial there that the text can't show. \
         If a picture of that page is attached, name the button from the picture, such as the OK button, the MENU \
