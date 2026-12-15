@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
         case lensTest = "Lens Test Report"
         case starFocus = "Star Focus Report"
         case health = "Camera Health Report"
+        case manualHelper = "Manual Helper"
+        case manuals = "Manuals"
         case aiServer = "AI Server"
         var id: String { rawValue }
 
@@ -26,6 +28,8 @@ final class AppModel: ObservableObject {
             case .lensTest: return "camera.aperture"
             case .starFocus: return "star"
             case .health: return "heart.text.square"
+            case .manualHelper: return "book"
+            case .manuals: return "books.vertical"
             case .aiServer: return "server.rack"
             }
         }
@@ -41,6 +45,8 @@ final class AppModel: ObservableObject {
     let lensTest: RunReportModel
     let starFocus: RunReportModel
     let health: RunReportModel
+    let manuals: ManualLibraryModel
+    let manualHelper: ManualHelperModel
     private var started = false
 
     private init() {
@@ -60,6 +66,8 @@ final class AppModel: ObservableObject {
         lensTest = RunReportModel(source: .lensTest, settings: settings)
         starFocus = RunReportModel(source: .starFocus, settings: settings)
         health = RunReportModel(source: .health, settings: settings)
+        manuals = ManualLibraryModel(settings: settings)
+        manualHelper = ManualHelperModel(library: manuals, settings: settings)
 
         link.onSideShot = { [weak self] kind, url in
             guard let self else { return }
@@ -70,6 +78,11 @@ final class AppModel: ObservableObject {
                 break
             }
         }
+        // A camera without its manual in the folder gets a download offer;
+        // nothing downloads until you press Download.
+        link.onConnected = { [weak self] summary in
+            self?.manuals.cameraConnected(summary)
+        }
     }
 
     func start() {
@@ -77,6 +90,7 @@ final class AppModel: ObservableObject {
         started = true
         link.start()
         status.start()
+        manuals.start()
     }
 
     func revealLogs() {

@@ -8,7 +8,7 @@ struct PentaxAIApp: App {
 
     var body: some Scene {
         Window("PentaxAI", id: "main") {
-            MainView(app: app, link: app.link, status: app.status)
+            MainView(app: app, link: app.link, status: app.status, manuals: app.manuals)
                 .task { app.start() }
         }
         .defaultSize(width: 900, height: 780)

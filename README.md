@@ -9,6 +9,31 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.3
+
+- **Manual Helper.** Ask a question about a setting or a menu and get a short
+  answer with the menu steps and the manual pages it came from. Press a page
+  to open the manual at that page beside the answer. Answers come only from
+  the manuals in your Manuals folder: the model must cite the excerpts it was
+  given, an answer that cites a page it wasn't given is rejected, and when
+  the manual doesn't cover something it says so. Pick a camera to search only
+  its manual; the connected camera is picked for you.
+- **Manuals screen.** Shows the Manuals folder, downloads the English
+  operating manuals from Ricoh (KP, K-1, K-1 Mark II and K-3 Mark III to start
+  with), and lists what's indexed. The download list can be edited in the app
+  when Ricoh moves a link, and only https links on Ricoh's own sites are
+  downloaded. When a camera connects and its manual isn't in the folder, the
+  app offers to download it; nothing downloads until you press Download.
+- **Search index.** The PDFs are read into a small SQLite index on this Mac:
+  keyword search (exact on menu names like AF.S) and, when an embedding model
+  is set under **AI Server**, meaning search too. Without an embedding model
+  the helper still works on keywords. A PDF you add, change or remove is
+  picked up the next time the app starts or you press **Check Folder Again**.
+- **Test questions.** **Make Test File** puts `test-questions.json` in the
+  Manuals folder with example questions; fill in the printed page numbers
+  each answer should cite (or `"notInManual": true`), then **Run Test
+  Questions** checks every answer.
+
 ## What's in 0.2
 
 - **AF Fine-Tune, Lens Test, Star Focus and Camera Health reports.** Finish
@@ -57,14 +82,10 @@ You need the Xcode Command Line Tools (or full Xcode). If `swift --version`
 doesn't print a version, install them with `xcode-select --install`. Xcode
 itself is never needed.
 
-1. Make sure PentaxUtility saves AF Fine-Tune, Lens Test and Star Focus
-   runs. Until that change is merged there, apply it from this repository
-   on top of PentaxUtility's `main`:
+1. Bring PentaxUtility up to date. Its `main` has the engine PentaxAI needs:
    ```sh
    cd ~/Code/PentaxUtility
    git switch main && git pull
-   git switch -c engine-test-runs
-   git am ../PentaxAI/engine-patches/0002-Engine-save-AF-Fine-Tune-Lens-Test-and-Star-Focus-runs.patch
    swift run RunTests
    ```
    The tests end with `All 145 tests passed`.
@@ -75,7 +96,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 53 tests passed`. The app lands in
+   The tests end with `All 72 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
@@ -115,23 +136,27 @@ committing, plus any words you list in `LocalSettings/privacy-terms.txt`
 (one per line; that folder is never committed). Put your own host names
 there.
 
-Camera manuals go in a `Manuals/` folder in this project. It's never
-committed.
+Camera manuals go in the `Manuals/` folder in this project, and the search
+index lives in the app's support folder on this Mac; neither is ever
+committed. For a manual question, the AI server gets the question, the camera
+model and the few manual excerpts that matched (and a picture of a page when
+the page is mostly a diagram). The downloader only fetches https links on
+Ricoh's sites.
 
 ## How it's laid out
 
 - `Sources/AIClient`: the OpenAI-compatible client (model list, chat,
   embeddings), server profiles, and the rule on which addresses it may use.
+- `Sources/ManualIndex`: the manual helper's engine: the download list and
+  downloader, reading PDF pages and their printed page numbers, the SQLite
+  search index, and the check on the model's cited answer.
 - `Sources/Reports`: each report's verdict, prompt, charts, and the check that
   the model only used numbers it was given. It reads the runs PentaxUtility
   saves; it never writes them.
-- `Sources/PentaxAI`: the app: window, settings, Keychain, camera link and
-  report screens.
+- `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
+  report screens, Manual Helper and Manuals screens.
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, and the privacy check.
-- `engine-patches`: the PentaxUtility change this needs, until it's merged
-  there. The earlier patch 0001 (the engine library) is now part of
-  PentaxUtility's `main`.
 
 ## Licence
 

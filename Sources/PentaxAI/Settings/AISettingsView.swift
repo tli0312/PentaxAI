@@ -175,7 +175,7 @@ private struct ProfileEditor: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                 modelRow("Quick model", "Report summaries and anything you wait on.", $profile.quickModel)
                 modelRow("Careful model", "Explain in depth, only when you ask. Optional.", $profile.carefulModel)
-                modelRow("Embedding model", "Searching the camera manuals, later. Optional.", $profile.embeddingModel)
+                modelRow("Embedding model", "Searching the camera manuals by meaning, such as a BGE model. Optional: without it the Manual Helper searches by keywords.", $profile.embeddingModel)
                 GridRow {
                     Text("Picture size").foregroundStyle(.secondary)
                     Stepper(value: $profile.imageLongEdge, in: 512...2048, step: 256) {
