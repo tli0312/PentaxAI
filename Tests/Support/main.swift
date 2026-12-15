@@ -1,0 +1,44 @@
+import Foundation
+
+// Runs every test and exits with 1 if any check failed.
+// Usage: swift run PentaxAITests   (no camera, network or AI server needed)
+
+print("PentaxAI tests")
+await runTest("AIClientTests.testModelListSendsTheKey") { try await AIClientTests().testModelListSendsTheKey() }
+await runTest("AIClientTests.testNoKeyMeansNoAuthorizationHeader") { try await AIClientTests().testNoKeyMeansNoAuthorizationHeader() }
+await runTest("AIClientTests.testBackupAnswersWhenTheServerAddressDoesNot") { try await AIClientTests().testBackupAnswersWhenTheServerAddressDoesNot() }
+await runTest("AIClientTests.testNoServerAnswering") { await AIClientTests().testNoServerAnswering() }
+await runTest("AIClientTests.testChatRequestAndThinkingIsDropped") { try await AIClientTests().testChatRequestAndThinkingIsDropped() }
+await runTest("AIClientTests.testContentAsPartsAndReasoningFieldIgnored") { try AIClientTests().testContentAsPartsAndReasoningFieldIgnored() }
+await runTest("AIClientTests.testServerErrorMessageIsKept") { await AIClientTests().testServerErrorMessageIsKept() }
+await runTest("AIClientTests.testEmbeddings") { try await AIClientTests().testEmbeddings() }
+await runTest("EndpointPolicyTests.testLocalAddressesAreAllowed") { EndpointPolicyTests().testLocalAddressesAreAllowed() }
+await runTest("EndpointPolicyTests.testV1IsAddedAndTheSlashDropped") { EndpointPolicyTests().testV1IsAddedAndTheSlashDropped() }
+await runTest("EndpointPolicyTests.testPublicAddressNeedsTheSwitch") { EndpointPolicyTests().testPublicAddressNeedsTheSwitch() }
+await runTest("EndpointPolicyTests.testBadAddresses") { EndpointPolicyTests().testBadAddresses() }
+await runTest("ProfileTests.testExportLeavesTheKeyOutUnlessAsked") { try ProfileTests().testExportLeavesTheKeyOutUnlessAsked() }
+await runTest("ProfileTests.testOtherFilesAreRefused") { ProfileTests().testOtherFilesAreRefused() }
+await runTest("ProfileTests.testMissingFieldsGetDefaults") { try ProfileTests().testMissingFieldsGetDefaults() }
+await runTest("VerdictTests.testFewBrightPixelsPass") { VerdictTests().testFewBrightPixelsPass() }
+await runTest("VerdictTests.testNewBrightPixelsAreWatchedThenActedOn") { VerdictTests().testNewBrightPixelsAreWatchedThenActedOn() }
+await runTest("VerdictTests.testUnfairComparisonDoesNotCountNewPixels") { VerdictTests().testUnfairComparisonDoesNotCountNewPixels() }
+await runTest("VerdictTests.testTotalThresholdsAreEditable") { VerdictTests().testTotalThresholdsAreEditable() }
+await runTest("VerdictTests.testPromptHoldsNoBodyIDOrFileName") { VerdictTests().testPromptHoldsNoBodyIDOrFileName() }
+await runTest("VerdictTests.testPromptNamesWhichPixelsShowInPhotos") { VerdictTests().testPromptNamesWhichPixelsShowInPhotos() }
+await runTest("VerdictTests.testShortFrameIsTooShortToJudge") { VerdictTests().testShortFrameIsTooShortToJudge() }
+await runTest("VerdictTests.testDifferentCountingLevelsAreNotAFairComparison") { VerdictTests().testDifferentCountingLevelsAreNotAFairComparison() }
+await runTest("VerdictTests.testExposureTimesAreRead") { VerdictTests().testExposureTimesAreRead() }
+await runTest("VerdictTests.testOlderSavedThresholdsStillLoad") { try VerdictTests().testOlderSavedThresholdsStillLoad() }
+await runTest("NumberCheckTests.testGivenNumbersPass") { NumberCheckTests().testGivenNumbersPass() }
+await runTest("NumberCheckTests.testNewNumbersAreCaught") { NumberCheckTests().testNewNumbersAreCaught() }
+await runTest("NumberCheckTests.testNumbersAreFoundAsWritten") { NumberCheckTests().testNumbersAreFoundAsWritten() }
+await runTest("ReportWriterTests.testAGoodReplyIsUsed") { await ReportWriterTests().testAGoodReplyIsUsed() }
+await runTest("ReportWriterTests.testMadeUpNumberGetsOneMoreTry") { await ReportWriterTests().testMadeUpNumberGetsOneMoreTry() }
+await runTest("ReportWriterTests.testTwoBadRepliesMeanNoSummary") { await ReportWriterTests().testTwoBadRepliesMeanNoSummary() }
+await runTest("ReportWriterTests.testServerWithoutSchemaSupportIsAskedInWords") { await ReportWriterTests().testServerWithoutSchemaSupportIsAskedInWords() }
+await runTest("ReportWriterTests.testServerDownMeansNoSummary") { await ReportWriterTests().testServerDownMeansNoSummary() }
+await runTest("ReportWriterTests.testNoModelChosen") { await ReportWriterTests().testNoModelChosen() }
+
+let failures = TestLog.shared.failureCount
+print(failures == 0 ? "All 34 tests passed" : "\(failures) checks failed")
+exit(failures == 0 ? 0 : 1)
