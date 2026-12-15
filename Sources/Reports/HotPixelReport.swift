@@ -10,46 +10,87 @@ public enum Verdict: String, Codable, Sendable, CaseIterable {
     case watch
     /// Worth doing something about.
     case act
+    /// The test can't say, such as a dark frame too short to show hot pixels.
+    case inconclusive
 
     public var title: String {
         switch self {
         case .pass: return "All good"
         case .watch: return "Keep an eye on it"
         case .act: return "Worth acting on"
+        case .inconclusive: return "Too short to judge"
         }
     }
 }
 
 /// The thresholds a hot pixel check is judged by. Editable in Settings.
-/// Only very bright hot pixels (level 200 and up) count, since those are
-/// the ones that show as coloured dots in photos.
+/// Only hot pixels visible in photos (level 200 and up) count.
 public struct HotPixelThresholds: Codable, Sendable, Equatable {
-    /// New very bright pixels since the last check that make it "watch".
+    /// New visible pixels since the last check that make it "watch".
     public var watchNewBright: Int
-    /// New very bright pixels since the last check that make it "act".
+    /// New visible pixels since the last check that make it "act".
     public var actNewBright: Int
-    /// Very bright pixels in all that make it "watch".
+    /// Visible pixels in all that make it "watch".
     public var watchTotalBright: Int
-    /// Very bright pixels in all that make it "act".
+    /// Visible pixels in all that make it "act".
     public var actTotalBright: Int
     /// A temperature difference (°C) above which two checks aren't a fair comparison.
     public var comparableTemperature: Int
+    /// The shortest dark frame, in seconds, that can show hot pixels. Shorter
+    /// ones are "too short to judge" and aren't used for comparisons.
+    public var shortestExposure: Int
 
     public init(watchNewBright: Int = 1, actNewBright: Int = 5, watchTotalBright: Int = 10, actTotalBright: Int = 40,
-                comparableTemperature: Int = 8) {
+                comparableTemperature: Int = 8, shortestExposure: Int = 1) {
         self.watchNewBright = watchNewBright
         self.actNewBright = actNewBright
         self.watchTotalBright = watchTotalBright
         self.actTotalBright = actTotalBright
         self.comparableTemperature = comparableTemperature
+        self.shortestExposure = shortestExposure
     }
 
     public static let standard = HotPixelThresholds()
+
+    // Thresholds saved by an older version lack the newer fields.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = HotPixelThresholds()
+        watchNewBright = try c.decodeIfPresent(Int.self, forKey: .watchNewBright) ?? d.watchNewBright
+        actNewBright = try c.decodeIfPresent(Int.self, forKey: .actNewBright) ?? d.actNewBright
+        watchTotalBright = try c.decodeIfPresent(Int.self, forKey: .watchTotalBright) ?? d.watchTotalBright
+        actTotalBright = try c.decodeIfPresent(Int.self, forKey: .actTotalBright) ?? d.actTotalBright
+        comparableTemperature = try c.decodeIfPresent(Int.self, forKey: .comparableTemperature) ?? d.comparableTemperature
+        shortestExposure = try c.decodeIfPresent(Int.self, forKey: .shortestExposure) ?? d.shortestExposure
+    }
+
+    /// Whether a dark frame with this exposure is long enough to judge.
+    /// An exposure that can't be read counts as long enough.
+    public func longEnough(_ exposure: String?) -> Bool {
+        guard let seconds = ExposureTime.seconds(exposure) else { return true }
+        return seconds >= Double(shortestExposure)
+    }
+}
+
+/// Reads exposure times as the photo's facts give them: "30 s", "1/50 s", "2.5 s".
+public enum ExposureTime {
+    public static func seconds(_ text: String?) -> Double? {
+        guard var text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+        for suffix in ["sec", "s", "\"", "″"] where text.hasSuffix(suffix) {
+            text = String(text.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+            break
+        }
+        let parts = text.split(separator: "/")
+        if parts.count == 2, let a = Double(parts[0]), let b = Double(parts[1]), b > 0 { return a / b }
+        if parts.count == 1, let value = Double(text) { return value }
+        return nil
+    }
 }
 
 /// Everything a hot pixel report says, worked out in code from one check
 /// and the ones before it. This is all the model sees: no serial number, no
-/// location, no file paths.
+/// location, no file paths. The JSON names say what each count means, so
+/// the model can't take medium ones for the dots you'd see in photos.
 public struct HotPixelReportInput: Codable, Sendable, Equatable {
     public struct Pixel: Codable, Sendable, Equatable {
         public var x: Int
@@ -61,21 +102,36 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
         public var previousDate: String
         public var daysSincePrevious: Int
         public var new: Int
-        public var newVeryBright: Int
+        public var newVisible: Int
         public var stillThere: Int
         public var gone: Int
+        public var previousExposure: String?
         public var previousTemperatureC: Int?
         /// False when the two checks differ in exposure, ISO or temperature
         /// by more than the threshold, so the change may not be the sensor's.
         public var fairComparison: Bool
         public var whyNotFair: String?
+
+        enum CodingKeys: String, CodingKey {
+            case previousDate, daysSincePrevious, stillThere, gone, previousExposure, previousTemperatureC,
+                 fairComparison, whyNotFair
+            case new = "newHotPixelsAnyLevel"
+            case newVisible = "newVisibleInPhotos_level200plus"
+        }
     }
 
     public struct EarlierCheck: Codable, Sendable, Equatable {
         public var date: String
+        public var exposure: String?
         public var hotPixels: Int
-        public var veryBright: Int
+        public var visible: Int
         public var temperatureC: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case date, exposure, temperatureC
+            case hotPixels = "allHotPixels"
+            case visible = "visibleInPhotos_level200plus"
+        }
     }
 
     public var camera: String
@@ -90,8 +146,11 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
     public var countedFromLevel: Int
     public var hotPixels: Int
     public var countStoppedAtMaximum: Bool
-    public var veryBright: Int
-    public var bright: Int
+    /// Level 200 and up: the dots that show in photos.
+    public var visible: Int
+    /// Level 100 to 199: usually hidden, but can show in a pushed photo.
+    public var medium: Int
+    /// Below 100: hidden in the noise.
     public var faint: Int
     /// Where they are, in a 3 × 3 grid over the frame, top row first.
     public var whereOnSensor: [[Int]]
@@ -101,13 +160,23 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
     public var verdict: Verdict
     public var verdictReason: String
 
+    enum CodingKeys: String, CodingKey {
+        case camera, date, exposure, iso, temperatureC, shutterCount, imageWidth, imageHeight, sensitivity,
+             countedFromLevel, countStoppedAtMaximum, brightest, comparison, earlierChecks, verdict, verdictReason
+        case hotPixels = "allHotPixels"
+        case visible = "visibleInPhotos_level200plus"
+        case medium = "mediumUsuallyHidden_level100to199"
+        case faint = "faintHidden_below100"
+        case whereOnSensor = "allHotPixelsIn3x3Grid_topRowFirst"
+    }
+
     /// Builds the input from a check, the check before it of the same body
     /// (if any), and up to three earlier checks of that body.
     public static func make(camera: String, date: Date, exposure: String?, iso: Int?, temperature: Int?,
                             shutterCount: Int?, width: Int, height: Int, sensitivity: String, threshold: Int,
                             pixels: [HotPixel], truncated: Bool,
                             previous: (date: Date, exposure: String?, iso: Int?, temperature: Int?, pixels: [HotPixel])?,
-                            earlier: [(date: Date, pixels: [HotPixel], temperature: Int?)],
+                            earlier: [(date: Date, exposure: String?, pixels: [HotPixel], temperature: Int?)],
                             thresholds: HotPixelThresholds = .standard) -> HotPixelReportInput {
         let bands = HotPixelBands(pixels)
         var grid = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
@@ -128,47 +197,55 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
             }
             let days = Calendar(identifier: .gregorian).dateComponents([.day], from: previous.date, to: date).day ?? 0
             comparison = Comparison(previousDate: day(previous.date), daysSincePrevious: max(0, days),
-                                    new: result.new.count, newVeryBright: HotPixelBands(result.new).bright,
+                                    new: result.new.count, newVisible: HotPixelBands(result.new).bright,
                                     stillThere: result.still.count, gone: result.gone.count,
+                                    previousExposure: previous.exposure,
                                     previousTemperatureC: previous.temperature,
                                     fairComparison: reasons.isEmpty,
                                     whyNotFair: reasons.isEmpty ? nil : reasons.joined(separator: "; "))
         }
 
-        let (verdict, reason) = judge(veryBright: bands.bright, comparison: comparison, thresholds: thresholds)
+        let (verdict, reason) = judge(visible: bands.bright, exposure: exposure, comparison: comparison,
+                                      thresholds: thresholds)
         return HotPixelReportInput(
             camera: camera, date: day(date), exposure: exposure, iso: iso, temperatureC: temperature,
             shutterCount: shutterCount, imageWidth: width, imageHeight: height, sensitivity: sensitivity,
             countedFromLevel: threshold, hotPixels: pixels.count, countStoppedAtMaximum: truncated,
-            veryBright: bands.bright, bright: bands.middle, faint: bands.faint, whereOnSensor: grid,
+            visible: bands.bright, medium: bands.middle, faint: bands.faint, whereOnSensor: grid,
             brightest: Array(brightest), comparison: comparison,
             earlierChecks: earlier.prefix(3).map {
-                EarlierCheck(date: day($0.date), hotPixels: $0.pixels.count, veryBright: HotPixelBands($0.pixels).bright,
-                             temperatureC: $0.temperature)
+                EarlierCheck(date: day($0.date), exposure: $0.exposure, hotPixels: $0.pixels.count,
+                             visible: HotPixelBands($0.pixels).bright, temperatureC: $0.temperature)
             },
             verdict: verdict, verdictReason: reason)
     }
 
     /// The verdict, from the thresholds alone.
-    public static func judge(veryBright: Int, comparison: Comparison?, thresholds: HotPixelThresholds) -> (Verdict, String) {
+    public static func judge(visible: Int, exposure: String?, comparison: Comparison?,
+                             thresholds: HotPixelThresholds) -> (Verdict, String) {
+        if !thresholds.longEnough(exposure), let exposure {
+            return (.inconclusive, "a \(exposure) exposure is too short to show hot pixels; "
+                    + "take the dark frame at \(thresholds.shortestExposure) s or longer")
+        }
         if let comparison, comparison.fairComparison {
-            if comparison.newVeryBright >= thresholds.actNewBright {
-                return (.act, "\(comparison.newVeryBright) new very bright hot pixels since the last check")
+            if comparison.newVisible >= thresholds.actNewBright {
+                return (.act, "\(comparison.newVisible) new hot pixels visible in photos since the last check")
             }
         }
-        if veryBright >= thresholds.actTotalBright {
-            return (.act, "\(veryBright) very bright hot pixels in all")
+        if visible >= thresholds.actTotalBright {
+            return (.act, "\(visible) hot pixels visible in photos")
         }
-        if let comparison, comparison.fairComparison, comparison.newVeryBright >= thresholds.watchNewBright {
-            return (.watch, "\(comparison.newVeryBright) new very bright hot pixels since the last check")
+        if let comparison, comparison.fairComparison, comparison.newVisible >= thresholds.watchNewBright {
+            return (.watch, "\(comparison.newVisible) new hot pixels visible in photos since the last check")
         }
-        if veryBright >= thresholds.watchTotalBright {
-            return (.watch, "\(veryBright) very bright hot pixels in all")
+        if visible >= thresholds.watchTotalBright {
+            return (.watch, "\(visible) hot pixels visible in photos")
         }
+        let few = visible == 0 ? "no hot pixels visible in photos" : "only \(visible) hot pixels visible in photos"
         if let comparison, !comparison.fairComparison {
-            return (.pass, "few very bright hot pixels; the comparison with the last check isn't a fair one")
+            return (.pass, few + "; the comparison with the last check isn't a fair one")
         }
-        return (.pass, "few very bright hot pixels" + (comparison == nil ? "" : " and none new"))
+        return (.pass, few + (comparison == nil ? "" : " and none new"))
     }
 
     static func day(_ date: Date) -> String {
@@ -188,13 +265,20 @@ public enum HotPixelPrompt {
     The verdict is already decided; explain it, don't change it.
     """
 
+    /// Bumped when the prompt changes, so summaries written for an older
+    /// prompt are written again rather than shown.
+    public static let version = 2
+
     public static let background = """
     About this test: a hot pixel is a sensor pixel that glows on its own, so it shows as a coloured dot in \
     long exposures and night shots. The check reads a dark frame (a photo taken with the lens cap on). \
-    "Very bright" means level 200 or more out of 255: those are the dots you'd see in a photo. Faint ones \
-    usually stay hidden in the noise. Heat and long exposures bring out more. Pentax bodies can map hot \
-    pixels out with Pixel Mapping in the camera's setup menu; a check before and after shows what it changed. \
-    A comparison is fair only at similar exposure, ISO and camera temperature.
+    Only the count named visibleInPhotos_level200plus (level 200 or more out of 255) is dots you'd see in a \
+    photo. The medium ones (level 100 to 199) usually stay hidden and show only in a photo pushed hard in \
+    editing; the faint ones stay hidden in the noise. Never call medium or faint ones visible, very bright \
+    or dots in photos. Heat and long exposures bring out more, and a dark frame shorter than about a \
+    second shows almost none, so it can't vouch for the sensor. Pentax bodies can map hot pixels out with \
+    Pixel Mapping in the camera's setup menu; a check before and after shows what it changed. A comparison \
+    is fair only at similar exposure, ISO and camera temperature.
     """
 
     public static func messages(for input: HotPixelReportInput, schemaInWords: Bool) -> [ChatMessage] {

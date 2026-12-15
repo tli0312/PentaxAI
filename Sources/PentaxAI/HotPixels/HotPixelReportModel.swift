@@ -38,7 +38,7 @@ final class HotPixelReportModel: ObservableObject {
 
     weak var link: CameraLink?
     private let settings: AISettingsStore
-    private let summaries = SummaryStore(kind: "hot-pixels")
+    private let summaries = SummaryStore(kind: "hot-pixels", promptVersion: HotPixelPrompt.version)
     private var rawWait: Task<Void, Never>?
     private var work: Task<Void, Never>?
     private var writing: Task<Void, Never>?
@@ -141,22 +141,28 @@ final class HotPixelReportModel: ObservableObject {
         latest = record
         litWarning = false
         let directory = BodySalt.loadBodies()
+        // Earlier checks of the same body. Frames too short to show hot
+        // pixels aren't used for comparisons.
         let older = history.filter {
             $0.date < record.date && $0.fileStem != record.fileStem
                 && HotPixelCheck.sameBody(record, $0, directory: directory)
+                && settings.thresholds.longEnough($0.exposure)
         }
         let previous = older.first
-        comparison = previous.map { HotPixelCheck.compare(record, with: $0) }
+        let canJudge = settings.thresholds.longEnough(record.exposure)
+        comparison = canJudge ? previous.map { HotPixelCheck.compare(record, with: $0) } : nil
         let built = HotPixelReportInput.make(
             camera: directory.name(model: record.model, bodyID: record.bodyID),
             date: record.date, exposure: record.exposure, iso: record.iso, temperature: record.temperature,
             shutterCount: record.shutterCount, width: record.width, height: record.height,
             sensitivity: record.sensitivity, threshold: record.threshold, pixels: record.pixels,
             truncated: record.truncated,
-            previous: previous.map {
+            previous: (canJudge ? previous : nil).map {
                 (date: $0.date, exposure: $0.exposure, iso: $0.iso, temperature: $0.temperature, pixels: $0.pixels)
             },
-            earlier: older.dropFirst().prefix(3).map { (date: $0.date, pixels: $0.pixels, temperature: $0.temperature) },
+            earlier: (canJudge ? Array(older.dropFirst().prefix(3)) : []).map {
+                (date: $0.date, exposure: $0.exposure, pixels: $0.pixels, temperature: $0.temperature)
+            },
             thresholds: settings.thresholds)
         input = built
 
@@ -226,11 +232,16 @@ struct SummaryStore: Sendable {
         /// The verdict the summary explained; a summary for a verdict that
         /// has since changed (new thresholds) isn't shown.
         var verdict: String
+        /// The prompt version it was written with; one written for an older
+        /// prompt isn't shown. Missing in summaries from before version 2.
+        var promptVersion: Int?
     }
 
     let folder: URL
+    let promptVersion: Int
 
-    init(kind: String) {
+    init(kind: String, promptVersion: Int) {
+        self.promptVersion = promptVersion
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         folder = base.appendingPathComponent("PentaxAI/Summaries/\(kind)", isDirectory: true)
     }
@@ -245,7 +256,7 @@ struct SummaryStore: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        if let data = try? encoder.encode(Entry(saved: saved, verdict: verdict)) {
+        if let data = try? encoder.encode(Entry(saved: saved, verdict: verdict, promptVersion: promptVersion)) {
             try? data.write(to: url(stem: stem, model: saved.model), options: .atomic)
         }
     }
@@ -267,6 +278,9 @@ struct SummaryStore: Sendable {
         guard let data = try? Data(contentsOf: url) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(Entry.self, from: data)
+        guard let entry = try? decoder.decode(Entry.self, from: data), entry.promptVersion == promptVersion else {
+            return nil
+        }
+        return entry
     }
 }

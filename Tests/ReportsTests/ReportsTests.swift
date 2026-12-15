@@ -8,13 +8,14 @@ private func pixels(_ count: Int, level: Int, offset: Int = 0) -> [HotPixel] {
 }
 
 private func input(now: [HotPixel], before: [HotPixel]?, temperatures: (Int, Int) = (24, 25),
+                   exposure: String = "30 s",
                    thresholds: HotPixelThresholds = .standard) -> HotPixelReportInput {
     HotPixelReportInput.make(
-        camera: "K-1", date: Date(timeIntervalSince1970: 1_800_000_000), exposure: "30 s", iso: 1600,
+        camera: "K-1", date: Date(timeIntervalSince1970: 1_800_000_000), exposure: exposure, iso: 1600,
         temperature: temperatures.0, shutterCount: 12345, width: 1000, height: 700, sensitivity: "Medium",
         threshold: 40, pixels: now, truncated: false,
         previous: before.map {
-            (date: Date(timeIntervalSince1970: 1_800_000_000 - 30 * 86400), exposure: "30 s", iso: 1600,
+            (date: Date(timeIntervalSince1970: 1_800_000_000 - 30 * 86400), exposure: exposure, iso: 1600,
              temperature: temperatures.1, pixels: $0)
         },
         earlier: [], thresholds: thresholds)
@@ -24,7 +25,7 @@ final class VerdictTests: XCTestCase {
     func testFewBrightPixelsPass() {
         let made = input(now: pixels(3, level: 220) + pixels(30, level: 60, offset: 50), before: nil)
         XCTAssertEqual(made.verdict, .pass)
-        XCTAssertEqual(made.veryBright, 3)
+        XCTAssertEqual(made.visible, 3)
         XCTAssertEqual(made.whereOnSensor.flatMap { $0 }.reduce(0, +), 33)
     }
 
@@ -56,6 +57,41 @@ final class VerdictTests: XCTestCase {
         XCTAssertFalse(text.contains("bodyID"))
         XCTAssertFalse(text.contains(".PEF"))
         XCTAssertTrue(text.contains("\"verdict\" : \"pass\""))
+    }
+
+    func testPromptNamesWhichPixelsShowInPhotos() {
+        let made = input(now: pixels(4, level: 220) + pixels(98, level: 150, offset: 20), before: nil)
+        let text = HotPixelPrompt.messages(for: made, schemaInWords: false).map(\.text).joined(separator: "\n")
+        XCTAssertTrue(text.contains("\"visibleInPhotos_level200plus\" : 4"))
+        XCTAssertTrue(text.contains("\"mediumUsuallyHidden_level100to199\" : 98"))
+        XCTAssertFalse(text.contains("veryBright"))
+    }
+
+    func testShortFrameIsTooShortToJudge() {
+        let made = input(now: [], before: nil, exposure: "1/50 s")
+        XCTAssertEqual(made.verdict, .inconclusive)
+        XCTAssertTrue(made.verdictReason.contains("1/50 s"))
+        XCTAssertEqual(input(now: [], before: nil, exposure: "1 s").verdict, .pass)
+        var lenient = HotPixelThresholds.standard
+        lenient.shortestExposure = 60
+        XCTAssertEqual(input(now: [], before: nil, thresholds: lenient).verdict, .inconclusive)
+    }
+
+    func testExposureTimesAreRead() {
+        XCTAssertEqual(ExposureTime.seconds("30 s"), 30)
+        XCTAssertEqual(ExposureTime.seconds("1/50 s"), 0.02)
+        XCTAssertEqual(ExposureTime.seconds("2.5 s"), 2.5)
+        XCTAssertEqual(ExposureTime.seconds("1/4"), 0.25)
+        XCTAssertNil(ExposureTime.seconds("bulb"))
+        XCTAssertNil(ExposureTime.seconds(nil))
+        XCTAssertTrue(HotPixelThresholds.standard.longEnough(nil))
+    }
+
+    func testOlderSavedThresholdsStillLoad() throws {
+        let old = #"{"watchNewBright": 2, "actNewBright": 5, "watchTotalBright": 10, "actTotalBright": 40, "comparableTemperature": 8}"#
+        let loaded = try JSONDecoder().decode(HotPixelThresholds.self, from: Data(old.utf8))
+        XCTAssertEqual(loaded.watchNewBright, 2)
+        XCTAssertEqual(loaded.shortestExposure, 1)
     }
 }
 

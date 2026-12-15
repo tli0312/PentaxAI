@@ -24,6 +24,10 @@ await runTest("VerdictTests.testNewBrightPixelsAreWatchedThenActedOn") { Verdict
 await runTest("VerdictTests.testUnfairComparisonDoesNotCountNewPixels") { VerdictTests().testUnfairComparisonDoesNotCountNewPixels() }
 await runTest("VerdictTests.testTotalThresholdsAreEditable") { VerdictTests().testTotalThresholdsAreEditable() }
 await runTest("VerdictTests.testPromptHoldsNoBodyIDOrFileName") { VerdictTests().testPromptHoldsNoBodyIDOrFileName() }
+await runTest("VerdictTests.testPromptNamesWhichPixelsShowInPhotos") { VerdictTests().testPromptNamesWhichPixelsShowInPhotos() }
+await runTest("VerdictTests.testShortFrameIsTooShortToJudge") { VerdictTests().testShortFrameIsTooShortToJudge() }
+await runTest("VerdictTests.testExposureTimesAreRead") { VerdictTests().testExposureTimesAreRead() }
+await runTest("VerdictTests.testOlderSavedThresholdsStillLoad") { try VerdictTests().testOlderSavedThresholdsStillLoad() }
 await runTest("NumberCheckTests.testGivenNumbersPass") { NumberCheckTests().testGivenNumbersPass() }
 await runTest("NumberCheckTests.testNewNumbersAreCaught") { NumberCheckTests().testNewNumbersAreCaught() }
 await runTest("NumberCheckTests.testNumbersAreFoundAsWritten") { NumberCheckTests().testNumbersAreFoundAsWritten() }
@@ -35,5 +39,5 @@ await runTest("ReportWriterTests.testServerDownMeansNoSummary") { await ReportWr
 await runTest("ReportWriterTests.testNoModelChosen") { await ReportWriterTests().testNoModelChosen() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 29 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 33 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

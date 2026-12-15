@@ -320,15 +320,16 @@ private struct ThresholdsEditor: View {
                 Button("Restore Defaults") { store.thresholds = .standard }
                     .disabled(store.thresholds == .standard)
             }
-            Text("The verdict comes from these numbers, not from the AI. Only very bright hot pixels (level 200 and up) count, since those are the dots that show in photos.")
+            Text("The verdict comes from these numbers, not from the AI. Only hot pixels visible in photos (level 200 and up) count. Medium and faint ones stay hidden in normal photos.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
-                stepper("Keep an eye on it from", "new very bright since the last check", \.watchNewBright, 1...50)
-                stepper("Worth acting on from", "new very bright since the last check", \.actNewBright, 1...200)
-                stepper("Keep an eye on it from", "very bright in all", \.watchTotalBright, 1...500)
-                stepper("Worth acting on from", "very bright in all", \.actTotalBright, 1...2000)
+                stepper("Keep an eye on it from", "new visible ones since the last check", \.watchNewBright, 1...50)
+                stepper("Worth acting on from", "new visible ones since the last check", \.actNewBright, 1...200)
+                stepper("Keep an eye on it from", "visible ones in all", \.watchTotalBright, 1...500)
+                stepper("Worth acting on from", "visible ones in all", \.actTotalBright, 1...2000)
                 stepper("A fair comparison within", "°C of camera temperature", \.comparableTemperature, 1...30)
+                stepper("Judge dark frames of", "seconds or longer", \.shortestExposure, 1...60)
             }
         }
     }

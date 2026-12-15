@@ -116,7 +116,7 @@ struct HotPixelReportView: View {
                                 .monospacedDigit()
                             Text(model.cameraName(record)).foregroundStyle(.secondary)
                             Spacer()
-                            Text("\(record.pixels.count) hot, \(HotPixelBands(record.pixels).bright) very bright")
+                            Text("\(record.pixels.count) hot, \(HotPixelBands(record.pixels).bright) visible")
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
@@ -169,10 +169,10 @@ private struct ReportCard: View {
                 if let t = input.temperatureC { row("Camera temperature", "\(t) °C") }
                 if let count = input.shutterCount { row("Shutter count", count.formatted()) }
                 row("Hot pixels", "\(input.hotPixels)\(input.countStoppedAtMaximum ? " (counting stopped at the maximum)" : "")")
-                row("Very bright (200+)", "\(input.veryBright)")
-                row("Bright / faint", "\(input.bright) / \(input.faint)")
+                row("Visible in photos (200+)", "\(input.visible)")
+                row("Medium / faint (hidden)", "\(input.medium) / \(input.faint)")
                 if let c = input.comparison {
-                    row("Since \(c.previousDate)", "\(c.new) new (\(c.newVeryBright) very bright), \(c.stillThere) still there, \(c.gone) gone")
+                    row("Since \(c.previousDate)", "\(c.new) new (\(c.newVisible) visible), \(c.stillThere) still there, \(c.gone) gone")
                     if let why = c.whyNotFair { row("Comparison", "Not a fair one: \(why)") }
                 }
                 row("Sensitivity", "\(input.sensitivity), counted from level \(input.countedFromLevel)")
@@ -243,6 +243,7 @@ private struct ReportCard: View {
         case .pass: return "checkmark.seal.fill"
         case .watch: return "eye.fill"
         case .act: return "exclamationmark.triangle.fill"
+        case .inconclusive: return "questionmark.circle.fill"
         }
     }
 
@@ -251,6 +252,7 @@ private struct ReportCard: View {
         case .pass: return .green
         case .watch: return .yellow
         case .act: return .orange
+        case .inconclusive: return .secondary
         }
     }
 
