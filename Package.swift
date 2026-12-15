@@ -1,9 +1,10 @@
 // swift-tools-version:5.9
 //
 // PentaxAI: a Mac app for Pentax cameras that explains test results in plain
-// words, using an AI server on your own network (any OpenAI-compatible
-// server, such as LiteLLM or Ollama). It is built on PentaxUtility's camera
-// engine, so a camera fix made there reaches this app too.
+// words and answers questions from the camera manuals, using an AI server on
+// your own network (any OpenAI-compatible server, such as LiteLLM or Ollama).
+// It is built on PentaxUtility's camera engine, so a camera fix made there
+// reaches this app too.
 //
 // The engine comes from a PentaxUtility checkout next to this one
 // (../PentaxUtility) while developing. scripts/update-engine.sh moves that
@@ -42,11 +43,25 @@ let package = Package(
             ]
         ),
 
+        // The manual helper: the download list, reading the manuals in the
+        // Manuals folder, the search index (SQLite with full-text search and
+        // the embedding model's vectors), and answers that cite their pages.
+        // Uses the SQLite and PDFKit that come with macOS.
+        .target(
+            name: "ManualIndex",
+            dependencies: ["AIClient"],
+            linkerSettings: [
+                .linkedLibrary("sqlite3"),
+                .linkedFramework("PDFKit"),
+            ]
+        ),
+
         // The app: SwiftUI window, settings, Keychain and the camera.
         .executableTarget(
             name: "PentaxAI",
             dependencies: [
                 "AIClient",
+                "ManualIndex",
                 "Reports",
                 .product(name: "PTPKit", package: "PentaxUtility"),
                 .product(name: "CameraKit", package: "PentaxUtility"),
@@ -55,6 +70,7 @@ let package = Package(
             ],
             linkerSettings: [
                 .linkedFramework("AppKit"),
+                .linkedFramework("PDFKit"),
                 .linkedFramework("Security"),
                 .linkedFramework("SwiftUI"),
             ]
@@ -69,6 +85,7 @@ let package = Package(
             name: "PentaxAITests",
             dependencies: [
                 "AIClient",
+                "ManualIndex",
                 "Reports",
                 .product(name: "ImageKit", package: "PentaxUtility"),
                 .product(name: "ToolKit", package: "PentaxUtility"),

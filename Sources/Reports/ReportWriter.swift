@@ -24,13 +24,6 @@ public enum SummaryOutcome: Sendable, Equatable {
     case unavailable(String)
 }
 
-/// Anything that can answer a chat request: the real client, or a fake in tests.
-public protocol ChatAnswering: Sendable {
-    func chat(_ request: ChatRequest, timeout: TimeInterval) async throws -> ChatReply
-}
-
-extension AIClient: ChatAnswering {}
-
 /// Asks the model for a summary and checks what comes back. A reply that
 /// isn't the JSON asked for, or that uses a number it wasn't given, gets
 /// one more try; after that the report shows its numbers alone.
