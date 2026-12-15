@@ -77,7 +77,7 @@ public struct FineTuneReportInput: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case camera, date, lens, focalLengthMm, shotsPerSetting, focusedFromScratchBeforeEachShot, settings,
-             bestAheadOfRunnerUpPercent, bestAtEndOfTestedRange, earlierRuns, verdict, verdictReason
+             bestAheadOfRunnerUpPercent, bestAtEndOfTestedRange, verdict, verdictReason
         case bestSetting = "bestAFFineAdjustment"
         case peakBetweenSettings = "sharpnessPeaksAtAFFineAdjustment"
         case runnerUpSetting = "runnerUpAFFineAdjustment"

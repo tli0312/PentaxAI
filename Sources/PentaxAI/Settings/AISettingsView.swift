@@ -366,21 +366,29 @@ private struct ReportThresholdsEditor: View {
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
-                heading("AF Fine-Tune")
-                stepper("Clear winner when ahead by", "% of settings not next to it", \.fineTune.clearMarginPercent, 1...30)
-                stepper("Too uneven when repeats differ by over", "%", \.fineTune.repeatSpreadPercent, 1...50)
-                stepper("Keep an eye on it when the last run differs by", "steps or more", \.fineTune.disagreeSteps, 1...10)
-                heading("Lens Test")
-                stepper("Keep an eye on it when one side trails by", "% or more", \.lens.watchSideGapPercent, 1...60)
-                stepper("Worth acting on when the same side trails by", "% or more at two apertures", \.lens.actSideGapPercent, 1...80)
-                stepper("Keep an eye on it when the centre loses", "% or more since the last run", \.lens.dropWatchPercent, 1...60)
-                heading("Star Focus")
-                stepper("Keep an eye on it when more points than", "break the V shape", \.star.maxOutOfOrder, 0...10)
-                stepper("A point breaks the V shape when off by over", "%", \.star.tolerancePercent, 1...30)
-                stepper("Keep an eye on it when a shot finds fewer than", "stars", \.star.fewestStars, 1...50)
-                heading("Camera Health")
-                stepper("Keep an eye on it when dust spots rise by", "or more", \.health.dustIncrease, 1...50)
-                stepper("Keep an eye on it when dark dust spots rise by", "or more", \.health.darkDustIncrease, 1...20)
+                Group {
+                    heading("AF Fine-Tune")
+                    stepper("Clear winner when ahead by", "% of settings not next to it", \.fineTune.clearMarginPercent, 1...30)
+                    stepper("Too uneven when repeats differ by over", "%", \.fineTune.repeatSpreadPercent, 1...50)
+                    stepper("Keep an eye on it when the last run differs by", "steps or more", \.fineTune.disagreeSteps, 1...10)
+                }
+                Group {
+                    heading("Lens Test")
+                    stepper("Keep an eye on it when one side trails by", "% or more", \.lens.watchSideGapPercent, 1...60)
+                    stepper("Worth acting on when the same side trails by", "% or more at two apertures", \.lens.actSideGapPercent, 1...80)
+                    stepper("Keep an eye on it when the centre loses", "% or more since the last run", \.lens.dropWatchPercent, 1...60)
+                }
+                Group {
+                    heading("Star Focus")
+                    stepper("Keep an eye on it when more points than", "break the V shape", \.star.maxOutOfOrder, 0...10)
+                    stepper("A point breaks the V shape when off by over", "%", \.star.tolerancePercent, 1...30)
+                    stepper("Keep an eye on it when a shot finds fewer than", "stars", \.star.fewestStars, 1...50)
+                }
+                Group {
+                    heading("Camera Health")
+                    stepper("Keep an eye on it when dust spots rise by", "or more", \.health.dustIncrease, 1...50)
+                    stepper("Keep an eye on it when dark dust spots rise by", "or more", \.health.darkDustIncrease, 1...20)
+                }
             }
         }
     }
