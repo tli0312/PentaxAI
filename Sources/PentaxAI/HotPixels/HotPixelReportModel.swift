@@ -150,7 +150,14 @@ final class HotPixelReportModel: ObservableObject {
         }
         let previous = older.first
         let canJudge = settings.thresholds.longEnough(record.exposure)
-        comparison = canJudge ? previous.map { HotPixelCheck.compare(record, with: $0) } : nil
+        comparison = canJudge ? previous.map { before in
+            // Compared from the higher counting level, as in the report.
+            let level = HotPixelReportInput.comparedLevel(record.threshold, before.threshold)
+            var now = record, then = before
+            now.pixels = now.pixels.filter { $0.level >= level }
+            then.pixels = then.pixels.filter { $0.level >= level }
+            return HotPixelCheck.compare(now, with: then)
+        } : nil
         let built = HotPixelReportInput.make(
             camera: directory.name(model: record.model, bodyID: record.bodyID),
             date: record.date, exposure: record.exposure, iso: record.iso, temperature: record.temperature,
@@ -158,7 +165,8 @@ final class HotPixelReportModel: ObservableObject {
             sensitivity: record.sensitivity, threshold: record.threshold, pixels: record.pixels,
             truncated: record.truncated,
             previous: (canJudge ? previous : nil).map {
-                (date: $0.date, exposure: $0.exposure, iso: $0.iso, temperature: $0.temperature, pixels: $0.pixels)
+                (date: $0.date, exposure: $0.exposure, iso: $0.iso, temperature: $0.temperature, threshold: $0.threshold,
+                 pixels: $0.pixels)
             },
             earlier: (canJudge ? Array(older.dropFirst().prefix(3)) : []).map {
                 (date: $0.date, exposure: $0.exposure, pixels: $0.pixels, temperature: $0.temperature)

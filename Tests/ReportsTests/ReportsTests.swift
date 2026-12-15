@@ -8,15 +8,15 @@ private func pixels(_ count: Int, level: Int, offset: Int = 0) -> [HotPixel] {
 }
 
 private func input(now: [HotPixel], before: [HotPixel]?, temperatures: (Int, Int) = (24, 25),
-                   exposure: String = "30 s",
+                   exposure: String = "30 s", levels: (Int, Int) = (40, 42),
                    thresholds: HotPixelThresholds = .standard) -> HotPixelReportInput {
     HotPixelReportInput.make(
         camera: "K-1", date: Date(timeIntervalSince1970: 1_800_000_000), exposure: exposure, iso: 1600,
         temperature: temperatures.0, shutterCount: 12345, width: 1000, height: 700, sensitivity: "Medium",
-        threshold: 40, pixels: now, truncated: false,
+        threshold: levels.0, pixels: now, truncated: false,
         previous: before.map {
             (date: Date(timeIntervalSince1970: 1_800_000_000 - 30 * 86400), exposure: exposure, iso: 1600,
-             temperature: temperatures.1, pixels: $0)
+             temperature: temperatures.1, threshold: levels.1, pixels: $0)
         },
         earlier: [], thresholds: thresholds)
 }
@@ -77,6 +77,19 @@ final class VerdictTests: XCTestCase {
         XCTAssertEqual(input(now: [], before: nil, thresholds: lenient).verdict, .inconclusive)
     }
 
+    func testDifferentCountingLevelsAreNotAFairComparison() {
+        let before = pixels(3, level: 220)
+        // Faint pixels between the two levels show only in the frame counted from the lower one.
+        let now = before + pixels(50, level: 60, offset: 40)
+        let made = input(now: now, before: before, levels: (40, 77))
+        XCTAssertFalse(made.comparison?.fairComparison ?? true)
+        XCTAssertTrue(made.comparison?.whyNotFair?.contains("40 and 77") ?? false)
+        XCTAssertEqual(made.comparison?.comparedFromLevel, 77)
+        XCTAssertEqual(made.comparison?.new, 0)
+        XCTAssertEqual(made.comparison?.stillThere, 3)
+        XCTAssertTrue(input(now: now, before: before, levels: (40, 50)).comparison?.fairComparison ?? false)
+    }
+
     func testExposureTimesAreRead() {
         XCTAssertEqual(ExposureTime.seconds("30 s"), 30)
         XCTAssertEqual(ExposureTime.seconds("1/50 s"), 0.02)
@@ -92,6 +105,7 @@ final class VerdictTests: XCTestCase {
         let loaded = try JSONDecoder().decode(HotPixelThresholds.self, from: Data(old.utf8))
         XCTAssertEqual(loaded.watchNewBright, 2)
         XCTAssertEqual(loaded.shortestExposure, 1)
+        XCTAssertEqual(loaded.comparableLevel, 15)
     }
 }
 

@@ -172,7 +172,8 @@ private struct ReportCard: View {
                 row("Visible in photos (200+)", "\(input.visible)")
                 row("Medium / faint (hidden)", "\(input.medium) / \(input.faint)")
                 if let c = input.comparison {
-                    row("Since \(c.previousDate)", "\(c.new) new (\(c.newVisible) visible), \(c.stillThere) still there, \(c.gone) gone")
+                    row("Since \(c.previousDate)", "\(c.new) new (\(c.newVisible) visible), \(c.stillThere) still there, \(c.gone) gone"
+                        + (c.comparedFromLevel != input.countedFromLevel ? ", counted from level \(c.comparedFromLevel)" : ""))
                     if let why = c.whyNotFair { row("Comparison", "Not a fair one: \(why)") }
                 }
                 row("Sensitivity", "\(input.sensitivity), counted from level \(input.countedFromLevel)")
@@ -182,7 +183,9 @@ private struct ReportCard: View {
             HotPixelMapView(record: record, comparison: model.comparison)
                 .frame(maxHeight: 360)
             if model.comparison != nil {
-                Text("Red: new since the last check. Orange: still there. Grey rings: gone.")
+                Text("Red: new since the last check. Orange: the rest. Grey rings: gone."
+                     + (input.comparison.map { $0.comparedFromLevel != input.countedFromLevel
+                            ? " New and gone count from level \($0.comparedFromLevel) up." : "" } ?? ""))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

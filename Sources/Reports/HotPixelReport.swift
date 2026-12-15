@@ -39,15 +39,19 @@ public struct HotPixelThresholds: Codable, Sendable, Equatable {
     /// The shortest dark frame, in seconds, that can show hot pixels. Shorter
     /// ones are "too short to judge" and aren't used for comparisons.
     public var shortestExposure: Int
+    /// A difference in counting level above which two checks aren't a fair
+    /// comparison. The level adapts to each frame's noise.
+    public var comparableLevel: Int
 
     public init(watchNewBright: Int = 1, actNewBright: Int = 5, watchTotalBright: Int = 10, actTotalBright: Int = 40,
-                comparableTemperature: Int = 8, shortestExposure: Int = 1) {
+                comparableTemperature: Int = 8, shortestExposure: Int = 1, comparableLevel: Int = 15) {
         self.watchNewBright = watchNewBright
         self.actNewBright = actNewBright
         self.watchTotalBright = watchTotalBright
         self.actTotalBright = actTotalBright
         self.comparableTemperature = comparableTemperature
         self.shortestExposure = shortestExposure
+        self.comparableLevel = comparableLevel
     }
 
     public static let standard = HotPixelThresholds()
@@ -62,6 +66,7 @@ public struct HotPixelThresholds: Codable, Sendable, Equatable {
         actTotalBright = try c.decodeIfPresent(Int.self, forKey: .actTotalBright) ?? d.actTotalBright
         comparableTemperature = try c.decodeIfPresent(Int.self, forKey: .comparableTemperature) ?? d.comparableTemperature
         shortestExposure = try c.decodeIfPresent(Int.self, forKey: .shortestExposure) ?? d.shortestExposure
+        comparableLevel = try c.decodeIfPresent(Int.self, forKey: .comparableLevel) ?? d.comparableLevel
     }
 
     /// Whether a dark frame with this exposure is long enough to judge.
@@ -107,6 +112,10 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
         public var gone: Int
         public var previousExposure: String?
         public var previousTemperatureC: Int?
+        public var previousCountedFromLevel: Int
+        /// New, still there and gone are counted from the higher of the two
+        /// counting levels, so a lower cutoff doesn't show up as new pixels.
+        public var comparedFromLevel: Int
         /// False when the two checks differ in exposure, ISO or temperature
         /// by more than the threshold, so the change may not be the sensor's.
         public var fairComparison: Bool
@@ -114,7 +123,8 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
 
         enum CodingKeys: String, CodingKey {
             case previousDate, daysSincePrevious, stillThere, gone, previousExposure, previousTemperatureC,
-                 fairComparison, whyNotFair
+                 previousCountedFromLevel, fairComparison, whyNotFair
+            case comparedFromLevel = "newStillThereAndGoneCountedFromLevel"
             case new = "newHotPixelsAnyLevel"
             case newVisible = "newVisibleInPhotos_level200plus"
         }
@@ -175,7 +185,8 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
     public static func make(camera: String, date: Date, exposure: String?, iso: Int?, temperature: Int?,
                             shutterCount: Int?, width: Int, height: Int, sensitivity: String, threshold: Int,
                             pixels: [HotPixel], truncated: Bool,
-                            previous: (date: Date, exposure: String?, iso: Int?, temperature: Int?, pixels: [HotPixel])?,
+                            previous: (date: Date, exposure: String?, iso: Int?, temperature: Int?, threshold: Int,
+                                       pixels: [HotPixel])?,
                             earlier: [(date: Date, exposure: String?, pixels: [HotPixel], temperature: Int?)],
                             thresholds: HotPixelThresholds = .standard) -> HotPixelReportInput {
         let bands = HotPixelBands(pixels)
@@ -189,11 +200,16 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
 
         var comparison: Comparison?
         if let previous {
-            let result = HotPixelFinder.compare(pixels, with: previous.pixels)
+            let level = comparedLevel(threshold, previous.threshold)
+            let result = HotPixelFinder.compare(pixels.filter { $0.level >= level },
+                                                with: previous.pixels.filter { $0.level >= level })
             var reasons: [String] = []
             if previous.exposure != exposure || previous.iso != iso { reasons.append("different exposure or ISO") }
             if let a = temperature, let b = previous.temperature, abs(a - b) > thresholds.comparableTemperature {
                 reasons.append("camera temperature differs by \(abs(a - b)) °C")
+            }
+            if abs(threshold - previous.threshold) > thresholds.comparableLevel {
+                reasons.append("counted from different levels (\(threshold) and \(previous.threshold))")
             }
             let days = Calendar(identifier: .gregorian).dateComponents([.day], from: previous.date, to: date).day ?? 0
             comparison = Comparison(previousDate: day(previous.date), daysSincePrevious: max(0, days),
@@ -201,6 +217,7 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
                                     stillThere: result.still.count, gone: result.gone.count,
                                     previousExposure: previous.exposure,
                                     previousTemperatureC: previous.temperature,
+                                    previousCountedFromLevel: previous.threshold, comparedFromLevel: level,
                                     fairComparison: reasons.isEmpty,
                                     whyNotFair: reasons.isEmpty ? nil : reasons.joined(separator: "; "))
         }
@@ -248,6 +265,10 @@ public struct HotPixelReportInput: Codable, Sendable, Equatable {
         return (.pass, few + (comparison == nil ? "" : " and none new"))
     }
 
+    /// The level two checks are compared from: the higher of their two
+    /// counting levels, so both counted every pixel at that level and up.
+    public static func comparedLevel(_ a: Int, _ b: Int) -> Int { max(a, b) }
+
     static func day(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -267,7 +288,7 @@ public enum HotPixelPrompt {
 
     /// Bumped when the prompt changes, so summaries written for an older
     /// prompt are written again rather than shown.
-    public static let version = 2
+    public static let version = 3
 
     public static let background = """
     About this test: a hot pixel is a sensor pixel that glows on its own, so it shows as a coloured dot in \
@@ -278,7 +299,10 @@ public enum HotPixelPrompt {
     or dots in photos. Heat and long exposures bring out more, and a dark frame shorter than about a \
     second shows almost none, so it can't vouch for the sensor. Pentax bodies can map hot pixels out with \
     Pixel Mapping in the camera's setup menu; a check before and after shows what it changed. A comparison \
-    is fair only at similar exposure, ISO and camera temperature.
+    is fair only at similar exposure, ISO and camera temperature. The level a pixel has to reach to be \
+    counted (countedFromLevel) adapts to each frame's noise, so a lower level counts many more faint ones; \
+    totals counted from different levels can't be compared, and new, still there and gone are counted from \
+    the higher of the two levels.
     """
 
     public static func messages(for input: HotPixelReportInput, schemaInWords: Bool) -> [ChatMessage] {

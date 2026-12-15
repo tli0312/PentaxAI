@@ -330,6 +330,7 @@ private struct ThresholdsEditor: View {
                 stepper("Worth acting on from", "visible ones in all", \.actTotalBright, 1...2000)
                 stepper("A fair comparison within", "°C of camera temperature", \.comparableTemperature, 1...30)
                 stepper("Judge dark frames of", "seconds or longer", \.shortestExposure, 1...60)
+                stepper("A fair comparison within", "levels of where counting starts", \.comparableLevel, 1...100)
             }
         }
     }
