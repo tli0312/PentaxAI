@@ -155,7 +155,7 @@ final class ManualHelperModel: ObservableObject {
         }
         let model = profile.quickModel.trimmingCharacters(in: .whitespaces)
         if model.isEmpty && !result.hits.isEmpty {
-            return (.pagesOnly(why: "No quick model is chosen under AI Server, so here are the closest pages.", hits: result.hits),
+            return (.pagesOnly(why: "No quick model is chosen under Settings > AI Server, so here are the closest pages.", hits: result.hits),
                     result.note)
         }
         if !result.hits.isEmpty { progress(.answering(model: model)) }

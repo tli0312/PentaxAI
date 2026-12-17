@@ -138,7 +138,7 @@ final class SettingsCheckTests: XCTestCase {
                                                     client: ScriptedChat([.success("no"), .success("still no")]), timeout: 5)
         XCTAssertEqual(garbled, .unavailable("No review from the AI server: the reply wasn't the JSON asked for."))
         let noModel = await SettingsReviewer.review(plan: stars, camera: camera, model: " ", client: ScriptedChat([]), timeout: 5)
-        XCTAssertEqual(noModel, .unavailable("No quick model is chosen under AI Server."))
+        XCTAssertEqual(noModel, .unavailable("No quick model is chosen under Settings > AI Server."))
         let noPlan = await SettingsReviewer.review(plan: ShootingPlan(scene: .ownWords), camera: camera, model: "m",
                                                    client: ScriptedChat([]), timeout: 5)
         XCTAssertEqual(noPlan, .unavailable("Say what you're about to shoot first."))

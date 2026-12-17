@@ -55,9 +55,10 @@ struct HotPixelReportView: View {
     private var intro: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Hot Pixel Report").font(.title2.weight(.semibold))
-            Text("Put the lens cap on and take a dark frame, or drop one here. The verdict comes from the numbers and your thresholds; the AI server only explains it in plain words.")
+                .help("The verdict comes from the numbers and your thresholds; the AI server only explains it in plain words.")
+            Text("Put the lens cap on and take a dark frame, or drop one here.")
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
         }
     }
 

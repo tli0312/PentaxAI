@@ -142,7 +142,7 @@ struct ManualLibraryView: View {
 
     private var searchText: String {
         library.embedModel.isEmpty
-            ? "No embedding model is set under AI Server, so search goes by keywords only."
+            ? "No embedding model is set under Settings > AI Server, so search goes by keywords only."
             : "Search uses keywords and \(library.embedModel)."
     }
 }

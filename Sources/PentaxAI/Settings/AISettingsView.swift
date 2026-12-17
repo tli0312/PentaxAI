@@ -4,8 +4,8 @@ import Reports
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The AI Server screen: saved server profiles, their addresses, key and
-/// models, Test Connection, import and export, and the report thresholds.
+/// The AI Server page under Settings: saved server profiles, their
+/// addresses, key and models, Test Connection, import and export.
 struct AISettingsView: View {
     @ObservedObject var store: AISettingsStore
     @ObservedObject var status: AIStatusMonitor
@@ -23,10 +23,6 @@ struct AISettingsView: View {
                     ProfileEditor(store: store, status: status, profile: profile)
                         .id(profile.id)
                 }
-                Divider()
-                ThresholdsEditor(store: store)
-                Divider()
-                ReportThresholdsEditor(store: store)
             }
             .padding(18)
             .frame(maxWidth: 760, alignment: .topLeading)
@@ -306,6 +302,29 @@ private struct ProfileEditor: View {
             try store.exportData(profile, includeKey: includeKeyInExport).write(to: url, options: .atomic)
         } catch {
             testLines = [(false, "Couldn't export: \(error.localizedDescription)")]
+        }
+    }
+}
+
+/// The Thresholds page under Settings: the numbers every report's verdict
+/// comes from. They used to sit on the AI Server page.
+struct ThresholdsView: View {
+    @ObservedObject var store: AISettingsStore
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Each report's verdict comes from these numbers, not from the AI. The AI summary only explains the verdict in plain words.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ThresholdsEditor(store: store)
+                Divider()
+                ReportThresholdsEditor(store: store)
+            }
+            .padding(18)
+            .frame(maxWidth: 760, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
 }

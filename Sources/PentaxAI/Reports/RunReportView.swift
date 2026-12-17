@@ -29,20 +29,19 @@ struct RunReportView: View {
     }
 
     private var intro: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(model.source.title).font(.title2.weight(.semibold))
-                Spacer()
-                Button {
-                    model.reload()
-                } label: {
-                    Label("Reload", systemImage: "arrow.clockwise")
-                }
-                .help("Reads the runs PentaxUtility saved again.")
+        HStack {
+            // One-line header; the description is a tooltip, as on the
+            // Live View Coach, where a wrapping paragraph in the header
+            // once blanked the window.
+            Text(model.source.title).font(.title2.weight(.semibold))
+                .help(model.source.intro + " The verdict comes from the numbers and your thresholds; the AI server only explains it in plain words.")
+            Spacer()
+            Button {
+                model.reload()
+            } label: {
+                Label("Reload", systemImage: "arrow.clockwise")
             }
-            Text(model.source.intro + " The verdict comes from the numbers and your thresholds; the AI server only explains it in plain words.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            .help("Reads the runs PentaxUtility saved again.")
         }
     }
 
