@@ -11,7 +11,7 @@ struct PentaxAIApp: App {
             MainView(app: app, link: app.link, status: app.status, manuals: app.manuals)
                 .task { app.start() }
         }
-        .defaultSize(width: 900, height: 780)
+        .defaultSize(width: 1180, height: 860)
         .commands {
             CommandMenu("Camera") {
                 Button("Reconnect") { app.link.reconnect() }

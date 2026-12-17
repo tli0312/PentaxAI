@@ -17,19 +17,24 @@ struct CoachView: View {
                 .padding([.horizontal, .top], 18)
                 .padding(.bottom, 10)
             Divider()
+            // Everything here fits the window's default width: the controls
+            // wrap onto more rows instead of making the page wider than the
+            // window, and the left side scrolls when the window is short.
             HStack(alignment: .top, spacing: 0) {
-                VStack(spacing: 0) {
-                    liveView
-                    focusBar
-                        .padding(.horizontal, 14)
-                        .padding(.top, 10)
-                    exposureBar
-                        .padding(.horizontal, 14)
-                        .padding(.top, 10)
-                    tipStrip
-                        .padding(14)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        liveView
+                        focusBar
+                            .padding(.horizontal, 14)
+                            .padding(.top, 10)
+                        exposureBar
+                            .padding(.horizontal, 14)
+                            .padding(.top, 10)
+                        tipStrip
+                            .padding(14)
+                    }
                 }
-                .frame(minWidth: 480, maxWidth: .infinity)
+                .frame(minWidth: 400, maxWidth: .infinity)
                 Divider()
                 ScrollView {
                     readingsPane
@@ -37,7 +42,7 @@ struct CoachView: View {
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                         .textSelection(.enabled)
                 }
-                .frame(width: 300)
+                .frame(width: 260)
             }
         }
         .onDisappear { model.stopLiveView() }
@@ -66,9 +71,14 @@ struct CoachView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 460)
+                Spacer(minLength: 0)
                 Toggle("Auto tips", isOn: $model.autoTips)
                     .help("Ask for a tip by itself when the view has been steady for 2 seconds and the readings changed, at most once every 5 seconds.")
-                Spacer()
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "camera").foregroundStyle(.secondary)
+                Text(cameraStatus).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Spacer(minLength: 8)
                 if link.liveViewActive {
                     Button("Stop Live View") { model.stopLiveView() }
                 } else {
@@ -79,10 +89,6 @@ struct CoachView: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(!link.liveViewActive || model.readings == nil)
                     .help("Ask for a tip now.")
-            }
-            HStack(spacing: 8) {
-                Image(systemName: "camera").foregroundStyle(.secondary)
-                Text(cameraStatus).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -143,8 +149,8 @@ struct CoachView: View {
     /// Focus moves need live view on, and the camera and lens in AF.
     private var focusBar: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text("Focus").font(.headline)
+            HStack(spacing: 4) {
+                Text("Focus").font(.headline).padding(.trailing, 4)
                 focusButton("◀◀◀", steps: -5, help: "Nearer, large step")
                 focusButton("◀◀", steps: -2, help: "Nearer")
                 focusButton("◀", steps: -1, help: "Nearer, small step")
@@ -154,11 +160,15 @@ struct CoachView: View {
                 focusButton("▶", steps: 1, help: "Farther, small step")
                 focusButton("▶▶", steps: 2, help: "Farther")
                 focusButton("▶▶▶", steps: 5, help: "Farther, large step")
+                Spacer(minLength: 0)
+            }
+            .controlSize(.small)
+            HStack(spacing: 10) {
                 Toggle("Reverse", isOn: $model.reverseFocus)
                     .help("Swap near and far, if the lens turns the other way.")
-                Spacer(minLength: 8)
                 Toggle("AF first", isOn: $model.autofocusOnShot)
                     .help("Autofocus before each picture. Turn off to keep focus where the buttons put it.")
+                Spacer(minLength: 8)
                 Button {
                     model.takePicture()
                 } label: {
@@ -173,8 +183,9 @@ struct CoachView: View {
                 .help("Take a picture and save it to Pictures/PentaxAI. The camera keeps its own copy on the card.")
             }
             if let note = model.shotNote {
-                HStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(note).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if model.lastPhoto != nil {
                         Button("Show in Finder") { model.revealLastPhoto() }
                             .buttonStyle(.link).font(.caption)
@@ -202,17 +213,19 @@ struct CoachView: View {
                 Text(link.isTethered ? "Reading the camera's settings…" : "The exposure controls show once the camera is in Pentax control mode.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                HStack(alignment: .bottom, spacing: 12) {
+                // Wraps onto a second row in a narrow window.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 12, alignment: .leading)],
+                          alignment: .leading, spacing: 8) {
                     ForEach(CoachControl.Key.allCases, id: \.self) { key in
                         if let control = controls.first(where: { $0.key == key }) {
                             controlPicker(control)
                         }
                     }
-                    Spacer(minLength: 0)
                 }
             }
             if let note = model.cameraNote {
                 Text(note).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -231,7 +244,7 @@ struct CoachView: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: control.key == .whiteBalance ? 120 : 96)
+                .frame(width: control.key == .whiteBalance ? 120 : 100)
                 .disabled(!control.changeable)
                 .help(control.changeable ? "Pick a value to send it to the camera."
                       : "The camera's current mode sets this; turn the mode dial to change it from here.")

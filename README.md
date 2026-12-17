@@ -62,6 +62,9 @@ server is off.
   on your Mac, with the camera's own copy left on its card. **Show in
   Finder** opens the last one. Live view comes back by itself a moment
   after the shot.
+- **Its own log.** PentaxAI's session log now goes to
+  `~/Library/Logs/PentaxAI`, named `PentaxAI-…`, instead of PentaxUtility's
+  folder (Camera > Show Log Files opens it).
 - **Only on your press.** Nothing on the camera changes unless you press
   Apply, pick a value or press a focus button, and the shutter fires only
   when you press Take Picture. Tips never take a photo for you.
@@ -204,7 +207,8 @@ itself is never needed.
 1. Bring PentaxUtility up to date and add the engine changes PentaxAI
    needs, which aren't in PentaxUtility's `main` yet: reading camera
    settings (0.4 and later), and live view frames, the white balance
-   write, focus moves and taking a photo (0.5 and later):
+   write, focus moves, taking a photo and PentaxAI's own log (0.5 and
+   later):
    ```sh
    cd ~/Code/PentaxUtility
    git switch main && git pull
@@ -212,6 +216,7 @@ itself is never needed.
    git am ../PentaxAI/engine-patches/0003-Engine-read-camera-settings-for-other-apps.patch
    git am ../PentaxAI/engine-patches/0004-Engine-live-view-frames-and-white-balance-for-other-.patch
    git am ../PentaxAI/engine-patches/0005-Engine-photos-autofocus-and-focus-moves-for-other-ap.patch
+   git am ../PentaxAI/engine-patches/0006-Engine-name-the-session-log-after-the-app-it-runs-in.patch
    swift run RunTests
    ```
    The tests end with `All 147 tests passed`.

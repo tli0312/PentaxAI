@@ -1,0 +1,76 @@
+From 4213c7fefafd3b2af3c30a6e2e9ac6558045886c Mon Sep 17 00:00:00 2001
+From: Tong Li <4845462+tli0312@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 06:31:36 +0000
+Subject: [PATCH] Engine: name the session log after the app it runs in
+
+---
+ Sources/CameraKit/FileLog.swift | 18 ++++++++++++++----
+ docs/DEVELOPMENT.md             |  2 +-
+ 2 files changed, 15 insertions(+), 5 deletions(-)
+
+diff --git a/Sources/CameraKit/FileLog.swift b/Sources/CameraKit/FileLog.swift
+index 1781bd9..6307352 100644
+--- a/Sources/CameraKit/FileLog.swift
++++ b/Sources/CameraKit/FileLog.swift
+@@ -1,9 +1,11 @@
+ import Foundation
+ 
+-/// Writes a timestamped session log to ~/Library/Logs/PentaxUtility.
++/// Writes a timestamped session log to ~/Library/Logs/<app>, named after the
++/// app it runs in (PentaxUtility, or another app on the engine such as PentaxAI).
+ public final class FileLog: @unchecked Sendable {
+     public static let folder: URL = FileManager.default.homeDirectoryForCurrentUser
+-        .appendingPathComponent("Library/Logs/PentaxUtility", isDirectory: true)
++        .appendingPathComponent("Library/Logs", isDirectory: true)
++        .appendingPathComponent(SystemInfo.appName, isDirectory: true)
+ 
+     public let url: URL
+     private let queue = DispatchQueue(label: "PentaxUtility.log")
+@@ -17,7 +19,7 @@ public final class FileLog: @unchecked Sendable {
+         stamp = DateFormatter()
+         stamp.locale = Locale(identifier: "en_US_POSIX")
+         stamp.dateFormat = "HH:mm:ss.SSS"
+-        url = FileLog.folder.appendingPathComponent("PentaxUtility-\(names.string(from: Date())).log")
++        url = FileLog.folder.appendingPathComponent("\(SystemInfo.appName)-\(names.string(from: Date())).log")
+         try? FileManager.default.createDirectory(at: FileLog.folder, withIntermediateDirectories: true)
+         FileManager.default.createFile(atPath: url.path, contents: nil)
+         handle = try? FileHandle(forWritingTo: url)
+@@ -64,6 +66,14 @@ public final class FileLog: @unchecked Sendable {
+ }
+ 
+ public enum SystemInfo {
++    /// The running app's name from its bundle, such as "PentaxUtility" or
++    /// "PentaxAI"; "PentaxUtility" when there is no app bundle (tests, swift run).
++    public static var appName: String {
++        let name = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? ""
++        let safe = name.filter { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" }
++        return safe.isEmpty ? "PentaxUtility" : safe
++    }
++
+     public static var appVersion: String {
+         let info = Bundle.main.infoDictionary
+         let short = info?["CFBundleShortVersionString"] as? String ?? "dev"
+@@ -87,6 +97,6 @@ public enum SystemInfo {
+         #else
+         let arch = "x86_64"
+         #endif
+-        return "PentaxUtility \(appVersion), macOS \(os), \(macModel), \(arch)"
++        return "\(appName) \(appVersion), macOS \(os), \(macModel), \(arch)"
+     }
+ }
+diff --git a/docs/DEVELOPMENT.md b/docs/DEVELOPMENT.md
+index 5818aaa..702736d 100644
+--- a/docs/DEVELOPMENT.md
++++ b/docs/DEVELOPMENT.md
+@@ -27,7 +27,7 @@ To try a build with a camera, follow [TESTING.md](TESTING.md).
+ - `Sources/PTPKit`: the camera protocol and the tethering loop from PentaxTether, plus the side shots, camera info and clock commands the tools use. Foundation only, tested with a simulated camera (`Tests/PTPKitTests`, run by `swift run RunTests`). [docs/PROTOCOL.md](PROTOCOL.md) lists each command.
+ - `Sources/CameraKit`: finding and opening the camera (`CameraBrowser`), sending commands through ImageCaptureCore (`ICCTransport`), and the log files.
+ - `Sources/ImageKit`: the viewer's folder logic (which files are photos, when a file has finished copying, RAW+JPEG pairs), tested in `Tests/ImageKitTests`. It also holds the live view analysis (histogram, peaking), the maker note reader for the shutter count, the hot pixel and dust finders, the health log's summary and CSV, the sharpness measure, the Pixel Shift merge and the star size measure.
+-- `Sources/ToolKit`: the tools' work without their screens, shared with other apps built on this engine: reading photos into pixels for measuring (`PhotoPixels`), the body ID key (`BodySalt`), Hot Pixel Check's measuring, comparing and history (`HotPixelCheck`), and a camera connection for apps without the viewer (`CameraLink`). PTPKit, CameraKit, ImageKit and ToolKit are also library products, so another package can depend on them; a fix made here reaches every app on the engine.
++- `Sources/ToolKit`: the tools' work without their screens, shared with other apps built on this engine: reading photos into pixels for measuring (`PhotoPixels`), the body ID key (`BodySalt`), Hot Pixel Check's measuring, comparing and history (`HotPixelCheck`), and a camera connection for apps without the viewer (`CameraLink`). The session log (`FileLog`) is named after the app it runs in, from its bundle's name, so another app's log goes to its own `~/Library/Logs/<app>` folder. PTPKit, CameraKit, ImageKit and ToolKit are also library products, so another package can depend on them; a fix made here reaches every app on the engine.
+ - `ThirdParty/LibRaw`: LibRaw 0.22.3, unchanged, for reading the frames of Pixel Shift files. `ThirdParty/LibRawBridge` is the small C interface the app calls it through.
+ - `Sources/PentaxUtility`: the app.
+   - `App/`: the app, its settings, the sidebar and the list of tools.
+-- 
+2.43.0
+

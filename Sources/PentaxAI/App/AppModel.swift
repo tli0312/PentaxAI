@@ -115,7 +115,7 @@ final class AppModel: ObservableObject {
 
     func revealLogs() {
         let logs = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Logs/PentaxUtility", isDirectory: true)
+            .appendingPathComponent("Logs/PentaxAI", isDirectory: true)
         NSWorkspace.shared.activateFileViewerSelecting([logs])
     }
 }
