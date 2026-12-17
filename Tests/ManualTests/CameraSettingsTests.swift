@@ -8,7 +8,8 @@ import PTPKit
 // the model is given, and the check on its note about the camera.
 
 /// A K-1-sized status block with the given fields set (little-endian UINT32s).
-private func statusBlock(_ fields: [Int: UInt32]) -> PentaxConditions {
+/// Also used by the Settings Check tests.
+func statusBlock(_ fields: [Int: UInt32]) -> PentaxConditions {
     var bytes = [UInt8](repeating: 0, count: 576)
     for (offset, value) in fields {
         for i in 0..<4 { bytes[offset + i] = UInt8(truncatingIfNeeded: value >> (8 * UInt32(i))) }
@@ -18,13 +19,13 @@ private func statusBlock(_ fields: [Int: UInt32]) -> PentaxConditions {
 
 /// The K-1 in M at f/8, 1/125, Auto ISO, -0.3 EV, manual focus, single
 /// frame, RAW as DNG, with the D FA 24-70mm at 35 mm and Shake Reduction on.
-private let k1Fields: [Int: UInt32] = [
+let k1Fields: [Int: UInt32] = [
     184: 8, 196: 0, 120: 0, 124: 7, 128: 7, 192: 0, 200: 3, 228: 1, 280: 80, 284: 10,
     288: UInt32(bitPattern: -3), 292: 10, 312: 400, 492: 1, 524: 1, 144: 1, 148: 0, 164: 0,
     112: 100, 116: 6400, 404: 8, 416: 62, 420: 350, 424: 10, 328: 28, 332: 10, 336: 220, 340: 10,
 ]
 
-private func k1Snapshot(properties: [UInt16: Int64] = [0x5005: 2, 0x500A: 0x8001, 0x500B: 1]) -> CameraSnapshot {
+func k1Snapshot(properties: [UInt16: Int64] = [0x5005: 2, 0x500A: 0x8001, 0x500B: 1]) -> CameraSnapshot {
     let block = statusBlock(k1Fields)
     let exposure = [ExposureReading(key: .aperture, label: "f/8"), ExposureReading(key: .shutter, label: "1/125"),
                     ExposureReading(key: .iso, label: "ISO Auto"), ExposureReading(key: .exposureComp, label: "-0.3")]

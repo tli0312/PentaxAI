@@ -30,6 +30,8 @@ struct MainView: View {
                 RunReportView(model: app.health, settings: app.settings).id(AppModel.Screen.health)
             case .manualHelper:
                 ManualHelperView(model: app.manualHelper, library: manuals, link: app.link)
+            case .settingsCheck:
+                SettingsCheckView(model: app.settingsCheck, link: app.link)
             case .manuals:
                 ManualLibraryView(library: manuals)
             case .aiServer:

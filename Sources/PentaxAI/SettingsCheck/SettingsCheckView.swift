@@ -1,0 +1,236 @@
+import ManualIndex
+import SwiftUI
+import ToolKit
+
+/// Pick what you're about to shoot; the AI reads the camera's settings and
+/// flags what doesn't fit, each with why and the manual page that shows how
+/// to change it. Only reads: you change the settings on the camera.
+struct SettingsCheckView: View {
+    @ObservedObject var model: SettingsCheckModel
+    @ObservedObject var link: CameraLink
+
+    var body: some View {
+        HSplitView {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding([.horizontal, .top], 18)
+                    .padding(.bottom, 10)
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        result
+                    }
+                    .padding(18)
+                    .frame(maxWidth: 760, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .textSelection(.enabled)
+                }
+            }
+            .frame(minWidth: 440)
+            if let preview = model.preview {
+                PDFPreviewPane(preview: preview) { model.preview = nil }
+                    .frame(minWidth: 360, idealWidth: 480)
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Settings Check").font(.title2.weight(.semibold))
+            Text("Pick what you're about to shoot. The AI reads your camera's settings and flags what doesn't fit, with the manual page that shows how to change each one. It only reads; you change the settings on the camera.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Picker("Shooting", selection: $model.scene) {
+                ForEach(ShootingPlan.Scene.allCases) { scene in
+                    Text(scene.name).tag(scene)
+                }
+            }
+            .pickerStyle(.segmented)
+            HStack {
+                TextField(model.scene == .ownWords ? "What are you about to shoot? Such as \"birds in flight from a hide\""
+                          : "Anything to add, such as \"handheld\" or \"indoors, no flash\" (optional)",
+                          text: $model.details)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { model.check() }
+                Button(buttonTitle) { model.check() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canCheck)
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "camera").foregroundStyle(.secondary)
+                Text(cameraStatus).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var buttonTitle: String {
+        if case .checked = model.state { return "Check Again" }
+        return "Check Settings"
+    }
+
+    private var canCheck: Bool {
+        link.isTethered && model.plan.isComplete && !model.isBusy
+    }
+
+    private var cameraStatus: String {
+        guard link.isTethered, let body = model.helper.connectedBody else {
+            return link.hasCamera ? "The camera isn't in Pentax control mode yet."
+                : "No camera connected. Connect it over USB in Pentax control mode."
+        }
+        return "\(body) connected. Its settings are read when you press \(buttonTitle); nothing on the camera is changed."
+    }
+
+    @ViewBuilder
+    private var result: some View {
+        switch model.state {
+        case .idle:
+            Text("Each check reads the settings fresh, so change something on the camera and press Check Again to see it pass.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        case .readingCamera:
+            ProgressRow(text: "Reading the camera…")
+        case .reviewing(let name):
+            ProgressRow(text: "Asking \(name) to check the settings…")
+        case .failed(let why, let camera):
+            Label(why, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            if let camera {
+                SettingsGroup(title: "Settings read at \(camera.readAt.formatted(date: .omitted, time: .standard))",
+                              settings: camera.settings, open: true)
+            }
+        case .checked(let result):
+            ResultView(result: result, pages: model.pages, open: model.open)
+        }
+    }
+}
+
+/// A finished check: the summary, each finding with its manual page, and the
+/// settings that fit or couldn't be checked.
+private struct ResultView: View {
+    let result: SettingsCheckResult
+    let pages: [CameraSetting.Key: ManualHelperModel.State]
+    let open: (ManualHit) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(result.camera.body) for \(result.plan.title)").font(.headline)
+                Spacer()
+                Text("Read at \(result.camera.readAt.formatted(date: .omitted, time: .standard))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Label(result.summary, systemImage: result.findings.isEmpty ? "checkmark.circle.fill"
+                  : (result.findings.contains(where: \.mustChange) ? "exclamationmark.circle.fill" : "info.circle.fill"))
+                .foregroundStyle(result.findings.isEmpty ? Color.green : Color.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(result.findings) { finding in
+                FindingCard(finding: finding, page: pages[finding.key], open: open)
+            }
+            if let leftOut = result.leftOut {
+                Text("Part of the review was left out: \(leftOut).")
+                    .font(.caption2).foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !result.notChecked.isEmpty {
+                Text("Not checked, because the app can't name the camera's code yet: "
+                     + result.notChecked.map(\.name).joined(separator: ", ") + ".")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            SettingsGroup(title: "Settings that fit (\(result.fits.count))", settings: result.fits, open: false)
+            HStack {
+                Text("The review is the AI's advice for this kind of shot; the steps and pages come from the manual.")
+                    .font(.caption2).foregroundStyle(.tertiary)
+                Spacer()
+                if !result.model.isEmpty {
+                    Text(result.model).font(.caption2).foregroundStyle(.tertiary)
+                }
+            }
+        }
+    }
+}
+
+/// One setting to change: now and what to set, why, and the manual's steps.
+private struct FindingCard: View {
+    let finding: SettingsFinding
+    let page: ManualHelperModel.State?
+    let open: (ManualHit) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: finding.mustChange ? "exclamationmark.circle.fill" : "questionmark.circle.fill")
+                    .foregroundStyle(finding.mustChange ? Color.orange : Color.yellow)
+                Text(finding.name).font(.headline)
+                Text(finding.mustChange ? "Change" : "Worth a look")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
+                GridRow {
+                    Text("Now").foregroundStyle(.secondary)
+                    Text(finding.now)
+                }
+                if !finding.changeTo.isEmpty {
+                    GridRow {
+                        Text("Set to").foregroundStyle(.secondary)
+                        Text(finding.changeTo).fontWeight(.medium)
+                    }
+                }
+            }
+            .font(.callout)
+            if !finding.why.isEmpty {
+                Text(finding.why).fixedSize(horizontal: false, vertical: true)
+            }
+            manual
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
+    }
+
+    @ViewBuilder
+    private var manual: some View {
+        if finding.manualSearch == nil {
+            Text("This isn't a menu setting, so there's no manual page for it.")
+                .font(.caption).foregroundStyle(.secondary)
+        } else if let page {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("How to change it").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                switch page {
+                case .searching:
+                    ProgressRow(text: "Finding the page in the manual…")
+                default:
+                    StateView(state: page, open: open)
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.06)))
+        }
+    }
+}
+
+/// A folding list of settings with their values.
+private struct SettingsGroup: View {
+    let title: String
+    let settings: [CameraSetting]
+    @State var open: Bool
+
+    var body: some View {
+        if !settings.isEmpty {
+            DisclosureGroup(title, isExpanded: $open) {
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
+                    ForEach(settings) { setting in
+                        GridRow {
+                            Text(setting.name).foregroundStyle(.secondary)
+                            Text(setting.value).foregroundStyle(setting.known ? Color.primary : Color.secondary)
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
+            .font(.caption)
+        }
+    }
+}

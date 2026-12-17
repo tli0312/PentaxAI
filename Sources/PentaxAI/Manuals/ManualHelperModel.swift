@@ -118,9 +118,17 @@ final class ManualHelperModel: ObservableObject {
         change(&entries[i])
     }
 
+    /// Finds the manual page for a question, without a camera note: for the
+    /// Settings Check, which searches with the setting's own words in the
+    /// manual (`searchFor`) and asks how to change it.
+    func lookUp(_ question: String, searchFor: String, body: String, progress: (State) -> Void) async -> State {
+        await answer(question, searchFor: searchFor, body: body, progress: progress).0
+    }
+
     /// Searches the manuals and asks the quick model. `progress` hears when
-    /// the model is being asked.
-    private func answer(_ question: String, body: String, camera: CameraSnapshot? = nil,
+    /// the model is being asked. `searchFor` is what to search with when it
+    /// isn't the question itself.
+    private func answer(_ question: String, searchFor: String? = nil, body: String, camera: CameraSnapshot? = nil,
                         progress: (State) -> Void) async -> (State, String?) {
         guard let index = library.index else {
             return (.failed("The manual index couldn't be opened: \(library.indexProblem ?? "unknown problem")."), nil)
@@ -133,7 +141,7 @@ final class ManualHelperModel: ObservableObject {
         }
         let result: ManualSearchResult
         do {
-            result = try await index.search(question, body: body, embedder: library.embedder())
+            result = try await index.search(searchFor ?? question, body: body, embedder: library.embedder())
         } catch {
             return (.failed("\(error)"), nil)
         }
@@ -189,11 +197,12 @@ final class ManualHelperModel: ObservableObject {
     }
 
     /// Reads the connected camera's settings for a question about `body`:
-    /// nil when the switch is off, no camera is in control mode, or the
-    /// question is about another camera. Waits up to `cameraWait` for the
-    /// camera; if it doesn't answer in time, the settings read last are used.
-    func readCamera(for body: String) async -> CameraSnapshot? {
-        guard useCamera, let link, let connected = connectedBody else { return nil }
+    /// nil when the switch is off (unless `always`), no camera is in control
+    /// mode, or the question is about another camera. Waits up to
+    /// `cameraWait` for the camera; if it doesn't answer in time, the
+    /// settings read last are used.
+    func readCamera(for body: String, always: Bool = false) async -> CameraSnapshot? {
+        guard useCamera || always, let link, let connected = connectedBody else { return nil }
         guard body.isEmpty || ManualCatalog.sameBody(body, connected) else { return nil }
         let asked = Date()
         readingCamera = true
