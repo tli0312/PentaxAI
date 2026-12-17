@@ -45,9 +45,12 @@ let package = Package(
 
         // The manual helper: the download list, reading the manuals in the
         // Manuals folder, the search index (SQLite with full-text search and
-        // the embedding model's vectors), answers that cite their pages, and
+        // the search model's vectors), answers that cite their pages, and
         // the connected camera's current settings beside them (read only).
-        // Uses the SQLite and PDFKit that come with macOS.
+        // The search model (bge-small-en-v1.5) runs on this Mac, with its own
+        // tokenizer and BERT code on Accelerate, once it's downloaded from
+        // Settings > Manuals. Uses the SQLite, PDFKit and Accelerate that
+        // come with macOS.
         .target(
             name: "ManualIndex",
             dependencies: [
@@ -57,6 +60,7 @@ let package = Package(
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
                 .linkedFramework("PDFKit"),
+                .linkedFramework("Accelerate"),
             ]
         ),
 

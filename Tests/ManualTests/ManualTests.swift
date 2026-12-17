@@ -294,6 +294,24 @@ final class ManualSearchTests: XCTestCase {
         // No embedding model: nothing to re-embed.
         XCTAssertTrue(IndexPlan.make(folder: [same], indexed: indexed, embedModel: "").toReembed.isEmpty)
     }
+
+    func testOnlyTheCurrentModelsVectorsAreUsed() async throws {
+        let index = try ManualSearchIndex(path: ":memory:")
+        let old = Embedder(client: TopicEmbedder(), model: "old-server-embed")
+        _ = try await index.add(file("K-1 manual.pdf"), body: "K-1", pages: k1Pages, embedder: old)
+        // Vectors from another model mean something else, even at the same length.
+        let local = Embedder(client: TopicEmbedder(), model: "bge-small-en-v1.5")
+        let before = try await index.search("photograph stars without trails", body: "K-1", embedder: local)
+        XCTAssertFalse(before.usedMeaning)
+        XCTAssertTrue(before.note != nil)
+        // Once the manual is given vectors from the new model, they're used.
+        let plan = IndexPlan.make(folder: [file("K-1 manual.pdf")], indexed: try await index.files(), embedModel: local.model)
+        XCTAssertEqual(plan.toReembed, ["K-1 manual.pdf"])
+        try await index.reembed("K-1 manual.pdf", embedder: local)
+        let after = try await index.search("photograph stars without trails", body: "K-1", embedder: local)
+        XCTAssertTrue(after.usedMeaning)
+        XCTAssertEqual(after.hits.first?.printed, 87)
+    }
 }
 
 private func hit(_ id: Int64, page: Int, printed: Int?, text: String) -> ManualHit {

@@ -61,7 +61,6 @@ struct MainView: View {
         }
         .onChange(of: app.settings.revision) {
             Task { await status.checkNow() }
-            manuals.settingsChanged()
         }
     }
 
@@ -108,7 +107,8 @@ struct MainView: View {
                 RunReportView(model: app.health, settings: app.settings).id(AppModel.ReportPage.health)
             }
         case .manualHelper:
-            ManualHelperView(model: app.manualHelper, library: manuals, link: app.link)
+            ManualHelperView(model: app.manualHelper, library: manuals, link: app.link,
+                             openManualsSettings: { app.openSettings(.manuals) })
         case .settings:
             switch app.settingsPage {
             case .aiServer:

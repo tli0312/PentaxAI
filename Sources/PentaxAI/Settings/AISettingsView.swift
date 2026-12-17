@@ -171,7 +171,6 @@ private struct ProfileEditor: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                 modelRow("Quick model", "Report summaries and anything you wait on.", $profile.quickModel)
                 modelRow("Careful model", "Explain in depth, only when you ask. Optional.", $profile.carefulModel)
-                modelRow("Embedding model", "Searching the camera manuals by meaning, such as a BGE model. Optional: without it the Manual Helper searches by keywords.", $profile.embeddingModel)
                 GridRow {
                     Text("Picture size").foregroundStyle(.secondary)
                     Stepper(value: $profile.imageLongEdge, in: 512...2048, step: 256) {
@@ -232,8 +231,8 @@ private struct ProfileEditor: View {
         }
     }
 
-    /// Asks for the model list, then sends the quick model one tiny
-    /// question, and the embedding model one line, so each setting is checked.
+    /// Asks for the model list, then sends each chat model one tiny
+    /// question, so each setting is checked.
     private func testConnection() async {
         if apiKey != savedKey { saveKey() }
         testing = true
@@ -275,16 +274,6 @@ private struct ProfileEditor: View {
                 testLines.append((false, "\(name) \(model): \(error.description)"))
             } catch {
                 testLines.append((false, "\(name) \(model): \(error.localizedDescription)"))
-            }
-        }
-        if !profile.embeddingModel.isEmpty {
-            do {
-                let vectors = try await client.embed(["Pixel Mapping"], model: profile.embeddingModel)
-                testLines.append((true, "Embedding model \(profile.embeddingModel) gave a vector of \(vectors[0].count) numbers."))
-            } catch let error as AIError {
-                testLines.append((false, "Embedding model \(profile.embeddingModel): \(error.description)"))
-            } catch {
-                testLines.append((false, "Embedding model \(profile.embeddingModel): \(error.localizedDescription)"))
             }
         }
         await status.checkNow()

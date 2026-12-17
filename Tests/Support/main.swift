@@ -73,6 +73,7 @@ await runTest("ManualSearchTests.testMeaningSearchFindsWhatKeywordsMiss") { try 
 await runTest("ManualSearchTests.testEmbeddingProblemsLeaveKeywordSearch") { try await ManualSearchTests().testEmbeddingProblemsLeaveKeywordSearch() }
 await runTest("ManualSearchTests.testFusionRewardsBothLists") { ManualSearchTests().testFusionRewardsBothLists() }
 await runTest("ManualSearchTests.testIndexPlanFollowsTheFolder") { ManualSearchTests().testIndexPlanFollowsTheFolder() }
+await runTest("ManualSearchTests.testOnlyTheCurrentModelsVectorsAreUsed") { try await ManualSearchTests().testOnlyTheCurrentModelsVectorsAreUsed() }
 await runTest("ManualAnswerTests.testACitedAnswerIsUsed") { await ManualAnswerTests().testACitedAnswerIsUsed() }
 await runTest("ManualAnswerTests.testAMadeUpSourceGetsOneMoreTry") { await ManualAnswerTests().testAMadeUpSourceGetsOneMoreTry() }
 await runTest("ManualAnswerTests.testNotInTheManual") { await ManualAnswerTests().testNotInTheManual() }
@@ -83,6 +84,19 @@ await runTest("ManualAnswerTests.testStepsLoseTheirOwnNumbers") { ManualAnswerTe
 await runTest("ManualTestQuestionTests.testTheTestFileAndItsVerdicts") { try ManualTestQuestionTests().testTheTestFileAndItsVerdicts() }
 await runTest("ManualDownloadTests.testAPDFIsSavedUnderTheBodyName") { try await ManualDownloadTests().testAPDFIsSavedUnderTheBodyName() }
 await runTest("ManualDownloadTests.testBadDownloadsAreRefused") { await ManualDownloadTests().testBadDownloadsAreRefused() }
+await runTest("WordPieceTests.testTokensMatchHuggingFace") { try WordPieceTests().testTokensMatchHuggingFace() }
+await runTest("WordPieceTests.testAVocabularyWithoutItsMarkersIsRefused") { WordPieceTests().testAVocabularyWithoutItsMarkersIsRefused() }
+await runTest("SafeTensorsTests.testHalfAndBrainFloatNumbersAreRead") { try SafeTensorsTests().testHalfAndBrainFloatNumbersAreRead() }
+await runTest("SafeTensorsTests.testBrokenFilesAreRefused") { SafeTensorsTests().testBrokenFilesAreRefused() }
+await runTest("BertEncoderTests.testTheTinyModelMatchesTheReference") { try BertEncoderTests().testTheTinyModelMatchesTheReference() }
+await runTest("BertEncoderTests.testTokensTheModelCantTakeAreRefused") { try BertEncoderTests().testTokensTheModelCantTakeAreRefused() }
+await runTest("LocalEmbeddingModelTests.testTheModelOnThisMacGivesTheReferenceVectors") { try await LocalEmbeddingModelTests().testTheModelOnThisMacGivesTheReferenceVectors() }
+await runTest("LocalEmbeddingModelTests.testAMissingOrBrokenModelSaysHowToFixIt") { try await LocalEmbeddingModelTests().testAMissingOrBrokenModelSaysHowToFixIt() }
+await runTest("SearchModelDownloadTests.testTheModelIsDownloadedCheckedAndDeleted") { try await SearchModelDownloadTests().testTheModelIsDownloadedCheckedAndDeleted() }
+await runTest("SearchModelDownloadTests.testABadDownloadLeavesNothing") { await SearchModelDownloadTests().testABadDownloadLeavesNothing() }
+await runTest("SearchModelDownloadTests.testOnlyHuggingFaceOverHTTPSIsAllowed") { SearchModelDownloadTests().testOnlyHuggingFaceOverHTTPSIsAllowed() }
+await runTest("SearchModelDownloadTests.testThePinnedModelIsBgeSmall") { SearchModelDownloadTests().testThePinnedModelIsBgeSmall() }
+await runTest("RealSearchModelTests.testTheDownloadedModelFindsTheRightPassage") { try await RealSearchModelTests().testTheDownloadedModelFindsTheRightPassage() }
 await runTest("CameraSettingsTests.testSettingsGetNamesFromTheStandardAndTheStatusBlock") { CameraSettingsTests().testSettingsGetNamesFromTheStandardAndTheStatusBlock() }
 await runTest("CameraSettingsTests.testTheK1StatusBlockGivesMoreSettings") { CameraSettingsTests().testTheK1StatusBlockGivesMoreSettings() }
 await runTest("CameraSettingsTests.testStatusBlockChangesShowWhereASettingLives") { CameraSettingsTests().testStatusBlockChangesShowWhereASettingLives() }
@@ -121,5 +135,5 @@ await runTest("CoachSchedulerTests.testWhatCountsAsAChange") { CoachSchedulerTes
 await runTest("CoachSchedulerTests.testSessionsAreSavedWithTheirRatings") { try CoachSchedulerTests().testSessionsAreSavedWithTheirRatings() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 112 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All \(TestLog.shared.testCount) tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

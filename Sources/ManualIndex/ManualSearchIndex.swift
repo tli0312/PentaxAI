@@ -104,7 +104,8 @@ public struct ManualSearchResult: Sendable, Equatable {
     public var note: String?
 }
 
-/// Turns manual text into vectors with the embedding model from Settings.
+/// Turns manual text into vectors with a search model: the one downloaded to
+/// this Mac in the app, or a fake in tests.
 public struct Embedder: Sendable {
     public let client: any EmbeddingAnswering
     public let model: String
@@ -333,9 +334,9 @@ public actor ManualSearchIndex {
         var usedMeaning = false
         var note: String?
         if let embedder {
-            let stored = try vectors(body: body)
+            let stored = try vectors(body: body, model: embedder.model)
             if stored.isEmpty {
-                note = "These manuals have no vectors yet, so only keyword search was used. Index them again with the AI server on."
+                note = "These manuals aren't ready for search by meaning yet, so only keyword search was used. They get ready while the app indexes them."
             } else {
                 do {
                     let q = try await embedder.query(question)
@@ -375,14 +376,16 @@ public actor ManualSearchIndex {
         return found.sorted { $0.1 > $1.1 || ($0.1 == $1.1 && $0.0 < $1.0) }.prefix(limit).map { $0.0 }
     }
 
-    private func vectors(body: String) throws -> [(id: Int64, vector: [Float])] {
-        let key = body.lowercased()
+    /// The stored vectors from one model. Vectors from another model are
+    /// left out, even of the same length, since their numbers mean something else.
+    private func vectors(body: String, model: String) throws -> [(id: Int64, vector: [Float])] {
+        let key = model + "\n" + body.lowercased()
         if let cached = vectorCache[key] { return cached }
         let statement = try db.prepare("""
             SELECT c.id, c.vector FROM chunks c JOIN files f ON f.id = c.file_id
-            WHERE c.vector IS NOT NULL AND (? = '' OR f.body = ? COLLATE NOCASE)
+            WHERE c.vector IS NOT NULL AND f.embed_model = ? AND (? = '' OR f.body = ? COLLATE NOCASE)
             """)
-        let rows = try statement.rows([.text(body), .text(body)]) { row -> (id: Int64, vector: [Float]) in
+        let rows = try statement.rows([.text(model), .text(body), .text(body)]) { row -> (id: Int64, vector: [Float]) in
             (row.int(0), Self.floats(row.blob(1) ?? Data()))
         }
         vectorCache[key] = rows

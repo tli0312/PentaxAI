@@ -21,6 +21,13 @@ final class ManualLibraryModel: ObservableObject {
         let problem: DownloadProblem
     }
 
+    /// The search model on this Mac, which search by meaning needs.
+    enum SearchModelState: Equatable {
+        case missing
+        case downloading(done: Int64, total: Int64)
+        case ready(bytes: Int64)
+    }
+
     @Published private(set) var folder: URL
     /// True when you chose the folder; false for the project's Manuals folder.
     @Published private(set) var folderIsChosen: Bool
@@ -37,6 +44,12 @@ final class ManualLibraryModel: ObservableObject {
     @Published var offer: Offer?
     /// The body of the connected camera, such as "K-1".
     @Published private(set) var connectedBody: String?
+    @Published private(set) var searchModel: SearchModelState = .missing
+    /// Why the last download or delete of the search model failed.
+    @Published var searchModelProblem: String?
+    /// What the last Test of the search model found.
+    @Published private(set) var searchModelTest: String?
+    @Published private(set) var testingSearchModel = false
 
     let settings: AISettingsStore
     private(set) var index: ManualSearchIndex?
@@ -44,8 +57,12 @@ final class ManualLibraryModel: ObservableObject {
     private var declined: Set<String> = []
     private var work: Task<Void, Never>?
     private var again = false
-    private var embedModelSeen: String?
     private var started = false
+    private var modelDownload: Task<Void, Never>?
+
+    /// Where the search model is kept, and the model itself.
+    let modelStore: LocalModelStore
+    let localModel: LocalEmbeddingModel
 
     private static let folderKey = "manualsFolder"
     private static let bodiesKey = "manualBodies"
@@ -58,6 +75,9 @@ final class ManualLibraryModel: ObservableObject {
         support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("PentaxAI", isDirectory: true)
         downloadRecords = DownloadRecords(file: support.appendingPathComponent("downloaded-manuals.json"))
+        modelStore = LocalModelStore(root: support.appendingPathComponent("Models", isDirectory: true))
+        localModel = LocalEmbeddingModel(folder: modelStore.folder, name: modelStore.spec.name)
+        searchModel = modelStore.isInstalled ? .ready(bytes: modelStore.bytesOnDisk) : .missing
         if let chosen = UserDefaults.standard.string(forKey: Self.folderKey), !chosen.isEmpty {
             folder = URL(fileURLWithPath: chosen, isDirectory: true)
             folderIsChosen = true
@@ -99,7 +119,6 @@ final class ManualLibraryModel: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
-        embedModelSeen = embedModel
         refresh()
     }
 
@@ -249,22 +268,113 @@ final class ManualLibraryModel: ObservableObject {
 
     // MARK: Indexing
 
-    /// The embedding model of the active server, empty when there is none.
+    /// The search model's name while it's on this Mac, empty when it isn't.
+    /// Manuals with vectors from any other model get new ones.
     var embedModel: String {
-        settings.active?.embeddingModel.trimmingCharacters(in: .whitespaces) ?? ""
+        if case .ready = searchModel { return modelStore.spec.name }
+        return ""
     }
+
+    var hasSearchModel: Bool { !embedModel.isEmpty }
 
     func embedder() -> Embedder? {
-        guard !embedModel.isEmpty, case .success(let (client, _)) = settings.makeClient() else { return nil }
-        return Embedder(client: client, model: embedModel)
+        guard hasSearchModel else { return nil }
+        return Embedder(client: localModel, model: modelStore.spec.name)
     }
 
-    /// Called when the AI server settings change: a new embedding model
-    /// means new vectors for every manual.
-    func settingsChanged() {
-        guard started, embedModel != embedModelSeen else { return }
-        embedModelSeen = embedModel
-        refresh()
+    // MARK: Search model
+
+    /// Downloads the search model from Hugging Face, checks every file, then
+    /// gives the indexed manuals their vectors. Nothing is fetched until you
+    /// press Download.
+    func downloadSearchModel() {
+        guard modelDownload == nil else { return }
+        searchModelProblem = nil
+        searchModelTest = nil
+        let store = modelStore
+        let total = store.spec.totalBytes
+        searchModel = .downloading(done: 0, total: total)
+        modelDownload = Task {
+            do {
+                try await store.download { [weak self] done in
+                    Task { @MainActor in
+                        guard let self, case .downloading = self.searchModel else { return }
+                        self.searchModel = .downloading(done: done, total: total)
+                    }
+                }
+            } catch let problem as ModelDownloadProblem {
+                if problem != .cancelled { searchModelProblem = problem.description }
+            } catch {
+                searchModelProblem = ModelDownloadProblem.network(error.localizedDescription).description
+            }
+            // A model already loaded would be the old copy.
+            await localModel.unload()
+            searchModel = store.isInstalled ? .ready(bytes: store.bytesOnDisk) : .missing
+            modelDownload = nil
+            refresh()
+        }
+    }
+
+    func cancelSearchModelDownload() {
+        modelDownload?.cancel()
+    }
+
+    /// Removes the search model from this Mac. Search goes back to keywords;
+    /// the manuals keep their vectors in case it comes back.
+    func deleteSearchModel() {
+        guard modelDownload == nil else { return }
+        searchModelProblem = nil
+        searchModelTest = nil
+        Task {
+            await localModel.unload()
+            do {
+                try modelStore.delete()
+            } catch {
+                searchModelProblem = "The search model couldn't be deleted (\(error.localizedDescription))."
+            }
+            searchModel = modelStore.isInstalled ? .ready(bytes: modelStore.bytesOnDisk) : .missing
+            refresh()
+        }
+    }
+
+    /// Loads the model, asks it one question and two passages, and says how
+    /// long that took and whether the question found its passage.
+    func testSearchModel() {
+        guard let embedder = embedder(), !testingSearchModel else { return }
+        testingSearchModel = true
+        searchModelTest = nil
+        let model = localModel
+        Task {
+            await model.unload()
+            let clock = ContinuousClock()
+            do {
+                let start = clock.now
+                let question = try await embedder.query("How do I photograph stars without trails?")
+                let loaded = clock.now
+                let passages = try await embedder.passages([
+                    "Astrotracer: the camera moves the image sensor to follow the night sky during long exposures.",
+                    "Wireless LAN: connect the camera to a smartphone to copy pictures.",
+                ])
+                let read = clock.now
+                func score(_ passage: [Float]) -> Float { zip(question, passage).reduce(Float(0)) { $0 + $1.0 * $1.1 } }
+                let timing = "It loaded and answered in \(Self.milliseconds(start.duration(to: loaded))) ms, then read two passages in \(Self.milliseconds(loaded.duration(to: read))) ms."
+                if passages.count == 2, score(passages[0]) > score(passages[1]) {
+                    searchModelTest = "Working, with \(question.count) numbers per vector. " + timing
+                } else {
+                    searchModelTest = "It runs, but it matched the wrong passage, so the download may be damaged. Delete it and download it again. " + timing
+                }
+            } catch let error as AIError {
+                searchModelTest = error.description
+            } catch {
+                searchModelTest = error.localizedDescription
+            }
+            testingSearchModel = false
+        }
+    }
+
+    private static func milliseconds(_ duration: Duration) -> Int {
+        let parts = duration.components
+        return Int((Double(parts.seconds) * 1000 + Double(parts.attoseconds) / 1e15).rounded())
     }
 
     /// Reads the folder again and brings the index up to date with it.

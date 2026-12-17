@@ -17,7 +17,8 @@ public struct ServerProfile: Codable, Sendable, Equatable, Identifiable {
     public var quickModel: String
     /// For "Explain in depth" and comparing many runs. Only used when you ask.
     public var carefulModel: String
-    /// For searching manuals. Optional.
+    /// No longer used: manual search runs its own model on this Mac since
+    /// 0.6. Kept so saved and exported profiles still read the same.
     public var embeddingModel: String
     /// Long edge of pictures sent to the model, in pixels.
     public var imageLongEdge: Int
