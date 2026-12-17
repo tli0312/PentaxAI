@@ -24,6 +24,7 @@ struct CoachView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         liveView
+                            .background(sizeLog("live view"))
                         focusBar
                             .padding(.horizontal, 14)
                             .padding(.top, 10)
@@ -45,7 +46,15 @@ struct CoachView: View {
                 .frame(width: 260)
             }
         }
+        .background(sizeLog("page"))
         .onDisappear { model.stopLiveView() }
+    }
+
+    /// Writes the size this part was drawn at to the session log, once.
+    private func sizeLog(_ part: String) -> some View {
+        GeometryReader { geo in
+            Color.clear.onAppear { model.pageShown(part, size: geo.size) }
+        }
     }
 
     // MARK: Header

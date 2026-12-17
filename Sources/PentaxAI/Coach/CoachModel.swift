@@ -114,7 +114,16 @@ final class CoachModel: ObservableObject {
     // MARK: Live view
 
     func startLiveView() {
-        guard let body, link.setLiveView(true) else { return }
+        link.record("Coach: Start Live View pressed")
+        guard let body else {
+            link.record("Coach: live view not started, no camera body known yet")
+            cameraNote = "The camera's model isn't known yet. Try again in a moment, or choose Camera > Reconnect."
+            return
+        }
+        guard link.setLiveView(true) else {
+            link.record("Coach: live view not started, the camera isn't in Pentax control mode")
+            return
+        }
         note = nil
         scheduler.reset()
         signature = nil
@@ -123,6 +132,14 @@ final class CoachModel: ObservableObject {
         if session == nil || session?.body != body {
             session = CoachSession(started: Date(), body: body)
         }
+    }
+
+    /// Notes in the session log that the page was drawn, and how big, so a
+    /// log shows whether the page appeared when it looks empty.
+    func pageShown(_ part: String, size: CGSize) {
+        let camera = link.isTethered ? "in Pentax control mode" : (link.hasCamera ? "connected, not in control mode" : "not connected")
+        link.record(String(format: "Coach: %@ shown, %.0f × %.0f points; camera %@, body %@",
+                           part, size.width, size.height, camera, body == nil ? "not known yet" : "known"))
     }
 
     func stopLiveView() {
