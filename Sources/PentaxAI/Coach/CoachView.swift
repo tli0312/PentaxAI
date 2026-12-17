@@ -13,7 +13,8 @@ struct CoachView: View {
 
     /// Temporary, for finding why the page drew blank on one Mac: parts named
     /// in PENTAXAI_COACH_WITHOUT (comma separated: header, focus, exposure,
-    /// tips, readings) are left out. Unset, every part shows.
+    /// tips, readings, and the header's rows title, about, modes, status) are
+    /// left out. Unset, every part shows.
     private static let leftOut: Set<String> = Set(
         (ProcessInfo.processInfo.environment["PENTAXAI_COACH_WITHOUT"] ?? "")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
@@ -82,45 +83,56 @@ struct CoachView: View {
 
     // MARK: Header
 
+    /// The same header as the exposure-controls build, which drew fine on
+    /// Tong's Mac; the two-row version from the layout fix left the whole
+    /// window blank. Each row can be left out with PENTAXAI_COACH_WITHOUT
+    /// (title, about, modes, status) while this is being checked.
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Live View Coach").font(.title2.weight(.semibold))
-                Spacer()
-                if link.liveViewActive {
-                    Text(String(format: "%.0f frames a second", model.framesPerSecond))
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
-            }
-            Text("Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. The camera's settings change only when you press Apply on a tip or pick a value under the picture, and a photo is taken only when you press Take Picture.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                Picker("Shooting", selection: $model.mode) {
-                    ForEach(ShootingMode.allCases) { mode in
-                        Text(mode.name).tag(mode)
+            if shows("title") {
+                HStack {
+                    Text("Live View Coach").font(.title2.weight(.semibold))
+                    Spacer()
+                    if link.liveViewActive {
+                        Text(String(format: "%.0f frames a second", model.framesPerSecond))
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 460)
-                Spacer(minLength: 0)
-                Toggle("Auto tips", isOn: $model.autoTips)
-                    .help("Ask for a tip by itself when the view has been steady for 2 seconds and the readings changed, at most once every 5 seconds.")
             }
-            HStack(spacing: 8) {
-                Image(systemName: "camera").foregroundStyle(.secondary)
-                Text(cameraStatus).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                Spacer(minLength: 8)
-                if link.liveViewActive {
-                    Button("Stop Live View") { model.stopLiveView() }
-                } else {
-                    Button("Start Live View") { model.startLiveView() }
-                        .disabled(!link.isTethered || model.body == nil)
+            if shows("about") {
+                Text("Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. The camera's settings change only when you press Apply on a tip or pick a value under the picture, and a photo is taken only when you press Take Picture.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if shows("modes") {
+                HStack(spacing: 12) {
+                    Picker("Shooting", selection: $model.mode) {
+                        ForEach(ShootingMode.allCases) { mode in
+                            Text(mode.name).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 460)
+                    Toggle("Auto tips", isOn: $model.autoTips)
+                        .help("Ask for a tip by itself when the view has been steady for 2 seconds and the readings changed, at most once every 5 seconds.")
+                    Spacer()
+                    if link.liveViewActive {
+                        Button("Stop Live View") { model.stopLiveView() }
+                    } else {
+                        Button("Start Live View") { model.startLiveView() }
+                            .disabled(!link.isTethered || model.body == nil)
+                    }
+                    Button("Coach") { model.coach() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!link.liveViewActive || model.readings == nil)
+                        .help("Ask for a tip now.")
                 }
-                Button("Coach") { model.coach() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!link.liveViewActive || model.readings == nil)
-                    .help("Ask for a tip now.")
+            }
+            if shows("status") {
+                HStack(spacing: 8) {
+                    Image(systemName: "camera").foregroundStyle(.secondary)
+                    Text(cameraStatus).font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
