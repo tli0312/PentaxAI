@@ -29,6 +29,8 @@ public final class BertEncoder: @unchecked Sendable {
         }
     }
 
+    /// One layer's weights. Each dense layer's matrix is kept turned round
+    /// (inputs × outputs), so y = x · W is one plain multiply.
     struct Layer {
         var query: [Float], queryBias: [Float]
         var key: [Float], keyBias: [Float]
@@ -97,21 +99,25 @@ public final class BertEncoder: @unchecked Sendable {
             func weight(_ part: String, _ dims: [Int]) throws -> [Float] {
                 try tensors.floats(name(base + part), shape: dims)
             }
+            /// A dense layer's matrix, stored by PyTorch as outputs × inputs.
+            func matrix(_ part: String, outputs: Int, inputs: Int) throws -> [Float] {
+                BertEncoder.turned(try weight(part, [outputs, inputs]), rows: outputs, columns: inputs)
+            }
             let attentionNorm = try norm(base + "attention.output.LayerNorm")
             let outputNorm = try norm(base + "output.LayerNorm")
             layers.append(try Layer(
-                query: weight("attention.self.query.weight", [hidden, hidden]),
+                query: matrix("attention.self.query.weight", outputs: hidden, inputs: hidden),
                 queryBias: weight("attention.self.query.bias", [hidden]),
-                key: weight("attention.self.key.weight", [hidden, hidden]),
+                key: matrix("attention.self.key.weight", outputs: hidden, inputs: hidden),
                 keyBias: weight("attention.self.key.bias", [hidden]),
-                value: weight("attention.self.value.weight", [hidden, hidden]),
+                value: matrix("attention.self.value.weight", outputs: hidden, inputs: hidden),
                 valueBias: weight("attention.self.value.bias", [hidden]),
-                attentionOut: weight("attention.output.dense.weight", [hidden, hidden]),
+                attentionOut: matrix("attention.output.dense.weight", outputs: hidden, inputs: hidden),
                 attentionOutBias: weight("attention.output.dense.bias", [hidden]),
                 attentionNorm: attentionNorm.weight, attentionNormBias: attentionNorm.bias,
-                intermediate: weight("intermediate.dense.weight", [intermediate, hidden]),
+                intermediate: matrix("intermediate.dense.weight", outputs: intermediate, inputs: hidden),
                 intermediateBias: weight("intermediate.dense.bias", [intermediate]),
-                output: weight("output.dense.weight", [hidden, intermediate]),
+                output: matrix("output.dense.weight", outputs: hidden, inputs: intermediate),
                 outputBias: weight("output.dense.bias", [hidden]),
                 outputNorm: outputNorm.weight, outputNormBias: outputNorm.bias))
         }
@@ -143,8 +149,16 @@ public final class BertEncoder: @unchecked Sendable {
         let scratch = Self.zeros(count * hidden)
         let scores = Self.zeros(count * count)
         let middle = Self.zeros(count * inner)
+        // One head's queries, keys (and keys turned round), values and result.
+        let headQ = Self.zeros(count * headSize)
+        let headK = Self.zeros(count * headSize)
+        let headKTurned = Self.zeros(headSize * count)
+        let headV = Self.zeros(count * headSize)
+        let headContext = Self.zeros(count * headSize)
         defer {
-            for buffer in [x, q, k, v, context, scratch, scores, middle] { buffer.deallocate() }
+            for buffer in [x, q, k, v, context, scratch, scores, middle, headQ, headK, headKTurned, headV, headContext] {
+                buffer.deallocate()
+            }
         }
 
         // Word + position + token type, then layer norm.
@@ -167,14 +181,26 @@ public final class BertEncoder: @unchecked Sendable {
             linear(x, rows: count, inputs: hidden, layer.query, layer.queryBias, outputs: hidden, into: q)
             linear(x, rows: count, inputs: hidden, layer.key, layer.keyBias, outputs: hidden, into: k)
             linear(x, rows: count, inputs: hidden, layer.value, layer.valueBias, outputs: hidden, into: v)
+            var headScale = scale
             for head in 0..<shape.heads {
                 let offset = head * headSize
+                // This head's columns of Q, K and V, side by side in their own rows.
+                for row in 0..<count {
+                    (headQ + row * headSize).update(from: q + row * hidden + offset, count: headSize)
+                    (headK + row * headSize).update(from: k + row * hidden + offset, count: headSize)
+                    (headV + row * headSize).update(from: v + row * hidden + offset, count: headSize)
+                }
                 // scores = Q_h · K_hᵀ / √d, each row a softmax; context_h = scores · V_h.
-                Self.multiply(q + offset, lda: hidden, k + offset, ldb: hidden, transposeB: true,
-                              into: scores, ldc: count, m: count, n: count, k: headSize, alpha: scale)
+                vDSP_mtrans(headK, 1, headKTurned, 1, vDSP_Length(headSize), vDSP_Length(count))
+                vDSP_mmul(headQ, 1, headKTurned, 1, scores, 1,
+                          vDSP_Length(count), vDSP_Length(count), vDSP_Length(headSize))
+                vDSP_vsmul(scores, 1, &headScale, scores, 1, vDSP_Length(count * count))
                 Self.softmaxRows(scores, rows: count, columns: count)
-                Self.multiply(scores, lda: count, v + offset, ldb: hidden, transposeB: false,
-                              into: context + offset, ldc: hidden, m: count, n: headSize, k: count, alpha: 1)
+                vDSP_mmul(scores, 1, headV, 1, headContext, 1,
+                          vDSP_Length(count), vDSP_Length(headSize), vDSP_Length(count))
+                for row in 0..<count {
+                    (context + row * hidden + offset).update(from: headContext + row * headSize, count: headSize)
+                }
             }
             linear(context, rows: count, inputs: hidden, layer.attentionOut, layer.attentionOutBias,
                    outputs: hidden, into: scratch)
@@ -194,12 +220,11 @@ public final class BertEncoder: @unchecked Sendable {
 
     // MARK: Steps
 
-    /// y = x · Wᵀ + b, with W stored as PyTorch does: one row per output.
+    /// y = x · W + b, with W already turned round to inputs × outputs.
     private func linear(_ x: UnsafeMutablePointer<Float>, rows: Int, inputs: Int, _ weight: [Float], _ bias: [Float],
                         outputs: Int, into y: UnsafeMutablePointer<Float>) {
         weight.withUnsafeBufferPointer { w in
-            Self.multiply(x, lda: inputs, w.baseAddress!, ldb: inputs, transposeB: true,
-                          into: y, ldc: outputs, m: rows, n: outputs, k: inputs, alpha: 1)
+            vDSP_mmul(x, 1, w.baseAddress!, 1, y, 1, vDSP_Length(rows), vDSP_Length(outputs), vDSP_Length(inputs))
         }
         bias.withUnsafeBufferPointer { b in
             for row in 0..<rows {
@@ -229,13 +254,15 @@ public final class BertEncoder: @unchecked Sendable {
         }
     }
 
-    /// C[m×n] = alpha · A[m×k] · B, where B is k×n, or its transpose when
-    /// stored n×k. Row-major, with each matrix's row length given.
-    private static func multiply(_ a: UnsafeMutablePointer<Float>, lda: Int, _ b: UnsafePointer<Float>, ldb: Int,
-                                 transposeB: Bool, into c: UnsafeMutablePointer<Float>, ldc: Int,
-                                 m: Int, n: Int, k: Int, alpha: Float) {
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, transposeB ? CblasTrans : CblasNoTrans,
-                    Int32(m), Int32(n), Int32(k), alpha, a, Int32(lda), b, Int32(ldb), 0, c, Int32(ldc))
+    /// A rows × columns matrix turned round to columns × rows.
+    static func turned(_ matrix: [Float], rows: Int, columns: Int) -> [Float] {
+        var out = [Float](repeating: 0, count: matrix.count)
+        for r in 0..<rows {
+            for c in 0..<columns {
+                out[c * rows + r] = matrix[r * columns + c]
+            }
+        }
+        return out
     }
 
     private static func softmaxRows(_ x: UnsafeMutablePointer<Float>, rows: Int, columns: Int) {

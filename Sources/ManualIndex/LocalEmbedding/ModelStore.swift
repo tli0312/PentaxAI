@@ -155,7 +155,7 @@ public struct LocalModelStore: Sendable {
                 try Task.checkCancellation()
                 let before = done
                 let temporary = try await FileDownload.fetch(spec.url(of: file), configuration: configuration,
-                                                             isAllowed: Self.isAllowed) { written in
+                                                             isAllowed: { LocalModelStore.isAllowed($0) }) { written in
                     progress(before + min(written, file.bytes))
                 }
                 defer { try? manager.removeItem(at: temporary) }
