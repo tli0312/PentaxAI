@@ -90,7 +90,12 @@ await runTest("CameraSettingsTests.testQuestionsPickTheirSettings") { CameraSett
 await runTest("CameraSettingsTests.testPromptCarriesOnlyKnownSettingsForTheSameCamera") { CameraSettingsTests().testPromptCarriesOnlyKnownSettingsForTheSameCamera() }
 await runTest("CameraSettingsTests.testCameraNoteIsCheckedAgainstTheCamera") { CameraSettingsTests().testCameraNoteIsCheckedAgainstTheCamera() }
 await runTest("CameraSettingsTests.testAnswerKeepsAGoodNoteAndDropsABadOne") { await CameraSettingsTests().testAnswerKeepsAGoodNoteAndDropsABadOne() }
+await runTest("SettingsCheckTests.testThePlanAndWhatTheModelIsGiven") { SettingsCheckTests().testThePlanAndWhatTheModelIsGiven() }
+await runTest("SettingsCheckTests.testEachFindingIsCheckedAgainstTheCamera") { try SettingsCheckTests().testEachFindingIsCheckedAgainstTheCamera() }
+await runTest("SettingsCheckTests.testAReviewGetsOneMoreTryThenKeepsWhatPasses") { await SettingsCheckTests().testAReviewGetsOneMoreTryThenKeepsWhatPasses() }
+await runTest("SettingsCheckTests.testEverythingFitsAndWhenThereIsNoReview") { await SettingsCheckTests().testEverythingFitsAndWhenThereIsNoReview() }
+await runTest("SettingsCheckTests.testEachChangeSearchesTheManualForItsSetting") { SettingsCheckTests().testEachChangeSearchesTheManualForItsSetting() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 85 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 90 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

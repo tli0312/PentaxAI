@@ -17,6 +17,7 @@ final class AppModel: ObservableObject {
         case starFocus = "Star Focus Report"
         case health = "Camera Health Report"
         case manualHelper = "Manual Helper"
+        case settingsCheck = "Settings Check"
         case manuals = "Manuals"
         case aiServer = "AI Server"
         var id: String { rawValue }
@@ -29,6 +30,7 @@ final class AppModel: ObservableObject {
             case .starFocus: return "star"
             case .health: return "heart.text.square"
             case .manualHelper: return "book"
+            case .settingsCheck: return "checklist"
             case .manuals: return "books.vertical"
             case .aiServer: return "server.rack"
             }
@@ -47,6 +49,7 @@ final class AppModel: ObservableObject {
     let health: RunReportModel
     let manuals: ManualLibraryModel
     let manualHelper: ManualHelperModel
+    let settingsCheck: SettingsCheckModel
     private var started = false
 
     private init() {
@@ -69,6 +72,7 @@ final class AppModel: ObservableObject {
         manuals = ManualLibraryModel(settings: settings)
         manualHelper = ManualHelperModel(library: manuals, settings: settings)
         manualHelper.link = link
+        settingsCheck = SettingsCheckModel(helper: manualHelper, settings: settings)
 
         link.onSideShot = { [weak self] kind, url in
             guard let self else { return }

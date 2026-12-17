@@ -160,7 +160,7 @@ private struct EntryCard: View {
 }
 
 /// An answer, or where getting one stands.
-private struct StateView: View {
+struct StateView: View {
     let state: ManualHelperModel.State
     let open: (ManualHit) -> Void
 
@@ -190,7 +190,7 @@ private struct StateView: View {
     }
 }
 
-private struct ProgressRow: View {
+struct ProgressRow: View {
     let text: String
 
     var body: some View {

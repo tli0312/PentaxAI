@@ -9,6 +9,33 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.4.1
+
+- **Settings Check.** A new screen for the moment before you shoot. Pick
+  what you're about to shoot (Stars, Portrait, Landscape, Sports, or your
+  own words, such as "birds in flight from a hide") and add anything else
+  that matters, such as "handheld" or "indoors, no flash". Press **Check
+  Settings**: the app reads the connected camera's settings fresh and the
+  quick model reviews them for that shot. Each setting that doesn't fit
+  shows what it is now (as the camera reported it), what to set it to, and
+  why, marked **Change** when it will likely spoil the shot or **Worth a
+  look** when it's a judgment call. For example: Shake Reduction on for a
+  tripod star shot, or AF.S for sports.
+- **The manual page for each change.** Under each finding, the Manual
+  Helper looks up how to make that change in the camera's manual and shows
+  the steps with the pages they came from; a page opens beside the check.
+  The lens, focal length and aperture range aren't menu settings, so those
+  get no page.
+- **Checked like the other answers.** The model only sees the settings the
+  app can name. A finding that names a setting it wasn't given, suggests
+  the value the setting already has, or uses a number that isn't in the
+  settings, your plan or its own suggestion gets one more try; after that
+  the findings that pass are shown and the rest are left out, with why.
+  Settings the app can't name yet (the AF area) are listed as not checked.
+- It only reads. You change the settings on the camera, then press **Check
+  Again** to see them pass. The check reads the camera even when the
+  Manual Helper's **Use camera settings** box is off.
+
 ## What's in 0.4
 
 - **Manual Helper reads your camera.** With a camera on USB, the helper reads
@@ -118,7 +145,8 @@ doesn't print a version, install them with `xcode-select --install`. Xcode
 itself is never needed.
 
 1. Bring PentaxUtility up to date and add the engine change PentaxAI 0.4
-   needs (reading camera settings), which isn't in PentaxUtility's `main` yet:
+   and later need (reading camera settings), which isn't in PentaxUtility's
+   `main` yet:
    ```sh
    cd ~/Code/PentaxUtility
    git switch main && git pull
@@ -134,7 +162,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 85 tests passed`. The app lands in
+   The tests end with `All 90 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
@@ -180,7 +208,10 @@ committed. For a manual question, the AI server gets the question, the camera
 model, the camera's current settings when it's connected (only the ones
 the app can name, never a serial number) and the few manual excerpts that
 matched (and a picture of up to two of
-those pages, when a page is mostly a diagram or shows button icons). The downloader only fetches https links on
+those pages, when a page is mostly a diagram or shows button icons). For a
+Settings Check, it gets the camera model, the settings the app can name and
+what you typed about the shot; each change's manual lookup is a manual
+question like any other. The downloader only fetches https links on
 Ricoh's sites.
 
 ## How it's laid out
@@ -190,13 +221,14 @@ Ricoh's sites.
 - `Sources/ManualIndex`: the manual helper's engine: the download list and
   downloader, reading PDF pages and their printed page numbers, the SQLite
   search index, the camera settings the helper reads (with the K-1's status
-  block map and the lens list), and the check on the model's cited answer
-  and its note on the camera.
+  block map and the lens list), the check on the model's cited answer
+  and its note on the camera, and the Settings Check's prompt and the
+  checks on its findings.
 - `Sources/Reports`: each report's verdict, prompt, charts, and the check that
   the model only used numbers it was given. It reads the runs PentaxUtility
   saves; it never writes them.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
-  report screens, Manual Helper and Manuals screens.
+  report screens, Manual Helper, Settings Check and Manuals screens.
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, the privacy check, and
   `generate-lens-list.py`, which makes the lens list from ExifTool's.
