@@ -10,36 +10,107 @@ import ToolKit
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
-    enum Screen: String, CaseIterable, Identifiable {
-        case hotPixels = "Hot Pixel Report"
-        case fineTune = "AF Fine-Tune Report"
-        case lensTest = "Lens Test Report"
-        case starFocus = "Star Focus Report"
-        case health = "Camera Health Report"
-        case manualHelper = "Manual Helper"
-        case settingsCheck = "Settings Check"
-        case liveViewCoach = "Live View Coach"
-        case manuals = "Manuals"
-        case aiServer = "AI Server"
+    /// The four sections in the sidebar. The first three are the main
+    /// features; Settings sits apart at the bottom.
+    enum Section: String, CaseIterable, Identifiable {
+        case liveView, cameraReport, manualHelper, settings
         var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .liveView: return "Live View"
+            case .cameraReport: return "Camera Report"
+            case .manualHelper: return "Manual Helper"
+            case .settings: return "Settings"
+            }
+        }
+
+        /// The short line under the title in the sidebar.
+        var caption: String {
+            switch self {
+            case .liveView: return "AI coaching"
+            case .cameraReport: return "AI summaries"
+            case .manualHelper: return "Ask the manual"
+            case .settings: return "AI server, manuals"
+            }
+        }
 
         var icon: String {
             switch self {
-            case .hotPixels: return "sparkles"
-            case .fineTune: return "scope"
-            case .lensTest: return "camera.aperture"
-            case .starFocus: return "star"
-            case .health: return "heart.text.square"
+            case .liveView: return "camera.viewfinder"
+            case .cameraReport: return "doc.text.magnifyingglass"
             case .manualHelper: return "book"
-            case .settingsCheck: return "checklist"
-            case .liveViewCoach: return "camera.viewfinder"
-            case .manuals: return "books.vertical"
-            case .aiServer: return "server.rack"
+            case .settings: return "gearshape"
+            }
+        }
+
+        static let features: [Section] = [.liveView, .cameraReport, .manualHelper]
+    }
+
+    /// The pages under Live View, picked in the toolbar.
+    enum LiveViewPage: String, CaseIterable, Identifiable {
+        case coach, settingsCheck
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .coach: return "Coach"
+            case .settingsCheck: return "Settings Check"
             }
         }
     }
 
-    @Published var screen: Screen = .hotPixels
+    /// The reports under Camera Report, picked in the toolbar.
+    enum ReportPage: String, CaseIterable, Identifiable {
+        case hotPixels, fineTune, lensTest, starFocus, health
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .hotPixels: return "Hot Pixels"
+            case .fineTune: return "AF Fine-Tune"
+            case .lensTest: return "Lens Test"
+            case .starFocus: return "Star Focus"
+            case .health: return "Camera Health"
+            }
+        }
+    }
+
+    /// The pages under Settings, picked in the toolbar.
+    enum SettingsPage: String, CaseIterable, Identifiable {
+        case aiServer, manuals, thresholds
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .aiServer: return "AI Server"
+            case .manuals: return "Manuals"
+            case .thresholds: return "Thresholds"
+            }
+        }
+    }
+
+    // The section and the page in each are remembered between launches.
+    // The app opens on Live View the first time.
+    @Published var section: Section = AppModel.stored("nav.section", .liveView) {
+        didSet { UserDefaults.standard.set(section.rawValue, forKey: "nav.section") }
+    }
+    @Published var liveViewPage: LiveViewPage = AppModel.stored("nav.liveViewPage", .coach) {
+        didSet { UserDefaults.standard.set(liveViewPage.rawValue, forKey: "nav.liveViewPage") }
+    }
+    @Published var reportPage: ReportPage = AppModel.stored("nav.reportPage", .hotPixels) {
+        didSet { UserDefaults.standard.set(reportPage.rawValue, forKey: "nav.reportPage") }
+    }
+    @Published var settingsPage: SettingsPage = AppModel.stored("nav.settingsPage", .aiServer) {
+        didSet { UserDefaults.standard.set(settingsPage.rawValue, forKey: "nav.settingsPage") }
+    }
+
+    nonisolated private static func stored<T: RawRepresentable>(_ key: String, _ fallback: T) -> T where T.RawValue == String {
+        UserDefaults.standard.string(forKey: key).flatMap(T.init(rawValue:)) ?? fallback
+    }
+
+    /// Opens a page under Settings, such as AI Server from the toolbar's AI dot.
+    func openSettings(_ page: SettingsPage) {
+        settingsPage = page
+        section = .settings
+    }
 
     let settings: AISettingsStore
     let status: AIStatusMonitor

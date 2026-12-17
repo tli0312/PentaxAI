@@ -210,7 +210,7 @@ final class CoachModel: ObservableObject {
             // Readings still show; auto tips wait for the next change.
             scheduler.asked(r, settings: settingsKey(), mode: mode, at: Date())
             if !auto {
-                var why = "No AI server is set up, so the coach shows the readings only. Add one under AI Server."
+                var why = "No AI server is set up, so the coach shows the readings only. Add one under Settings > AI Server."
                 if case .failure(let error) = made { why = error.description }
                 tipState = .failed(why)
             }

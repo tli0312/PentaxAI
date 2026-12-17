@@ -36,10 +36,11 @@ struct SettingsCheckView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // One-line header; the description is a tooltip, as on the
+            // Live View Coach, where a wrapping paragraph in the header once
+            // blanked the window.
             Text("Settings Check").font(.title2.weight(.semibold))
-            Text("Pick what you're about to shoot. The AI reads your camera's settings and flags what doesn't fit, with the manual page that shows how to change each one. It only reads; you change the settings on the camera.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .help("Pick what you're about to shoot. The AI reads your camera's settings and flags what doesn't fit, with the manual page that shows how to change each one. It only reads; you change the settings on the camera.")
             Picker("Shooting", selection: $model.scene) {
                 ForEach(ShootingPlan.Scene.allCases) { scene in
                     Text(scene.name).tag(scene)

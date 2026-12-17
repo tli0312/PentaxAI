@@ -62,7 +62,7 @@ final class SettingsCheckModel: ObservableObject {
             guard run == id else { return }
             let made = settings.makeClient()
             guard case .success(let (client, profile)) = made else {
-                var why = "No AI server is set up, so there's no review. Add one under AI Server."
+                var why = "No AI server is set up, so there's no review. Add one under Settings > AI Server."
                 if case .failure(let error) = made { why = error.description }
                 state = .failed(why, camera)
                 return

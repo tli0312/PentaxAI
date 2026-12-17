@@ -225,7 +225,7 @@ public enum CoachTipper {
     public static func ask(_ input: CoachInput, model: String, client: ChatAnswering,
                            timeout: TimeInterval) async -> CoachOutcome {
         guard !model.trimmingCharacters(in: .whitespaces).isEmpty else {
-            return .unavailable("No quick model is chosen under AI Server.")
+            return .unavailable("No quick model is chosen under Settings > AI Server.")
         }
         var useSchema = true
         var usePicture = input.frame != nil

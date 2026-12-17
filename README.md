@@ -9,6 +9,25 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.5.1
+
+- **A tidier window.** The sidebar has four sections instead of ten rows:
+  - **Live View**: the Live View Coach, and the Settings Check beside it.
+  - **Camera Report**: the Hot Pixel, AF Fine-Tune, Lens Test, Star Focus
+    and Camera Health reports.
+  - **Manual Helper**: unchanged.
+  - **Settings**, at the bottom: AI Server, Manuals (the download page),
+    and Thresholds, which moved off the AI Server page.
+
+  Sections with more than one page have a picker in the window's toolbar.
+  The app opens on Live View the first time, and remembers the section and
+  page you had open after that. The toolbar's AI dot opens Settings > AI
+  Server.
+- **AI summaries stand out.** Each report's AI summary sits on its own
+  highlighted card right under the verdict.
+- **One-line page headers.** The report and Settings Check descriptions
+  moved into the title's tooltip, as on the Live View Coach.
+
 ## What's in 0.5
 
 - **Live View Coach.** A new screen that turns on the camera's live view
@@ -230,7 +249,7 @@ itself is never needed.
    The tests end with `All 113 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
-3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
+3. Start it with `open build/PentaxAI.app`, open **Settings > AI Server**, choose
    **Add Server**, enter your server's address and model names, and press
    **Test Connection**.
 
@@ -302,8 +321,9 @@ Ricoh's sites.
   a frame's pixels, the warnings, the prompt and the checks on each tip,
   when to ask, the settings a tip may suggest, and the saved sessions.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
-  report screens, Manual Helper, Settings Check, Live View Coach (with the
-  horizon from Vision) and Manuals screens.
+  sidebar's four sections (Live View with the Live View Coach, horizon from
+  Vision, and Settings Check; Camera Report; Manual Helper; Settings with AI
+  Server, Manuals and Thresholds).
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, the privacy check, and
   `generate-lens-list.py`, which makes the lens list from ExifTool's.

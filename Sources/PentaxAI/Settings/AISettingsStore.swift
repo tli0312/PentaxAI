@@ -79,7 +79,7 @@ final class AISettingsStore: ObservableObject {
     /// A client for the active profile, or why there isn't one.
     func makeClient() -> Result<(AIClient, ServerProfile), AIError> {
         guard let profile = active else {
-            return .failure(.notSetUp("No AI server is set up. Add one under AI Server."))
+            return .failure(.notSetUp("No AI server is set up. Add one under Settings > AI Server."))
         }
         return client(for: profile).map { ($0, profile) }
     }

@@ -49,15 +49,23 @@ extension Verdict {
     }
 }
 
-/// The quick AI summary, and the in-depth explanation when asked for.
+/// The quick AI summary, and the in-depth explanation when asked for, on a
+/// highlighted card right under the verdict.
 struct SummaryPanel: View {
     @ObservedObject var controller: SummaryController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Label("AI Summary", systemImage: "sparkles")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
             quickSection
             carefulSection
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1))
     }
 
     @ViewBuilder
@@ -122,8 +130,6 @@ struct SummaryPanel: View {
             }
         }
         .textSelection(.enabled)
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.08)))
     }
 
     private func unavailable(_ text: String, retry: @escaping () -> Void) -> some View {

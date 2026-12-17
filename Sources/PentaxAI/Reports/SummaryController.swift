@@ -83,7 +83,7 @@ final class SummaryController: ObservableObject {
         let model = (depth == .quick ? profile.quickModel : profile.carefulModel).trimmingCharacters(in: .whitespaces)
         guard !model.isEmpty else {
             set(depth, .unavailable(depth == .quick ? "No quick model is chosen in Settings."
-                                    : "No careful model is chosen. Choose one under AI Server to explain in depth."))
+                                    : "No careful model is chosen. Choose one under Settings > AI Server to explain in depth."))
             return
         }
         set(depth, .writing(model: model))

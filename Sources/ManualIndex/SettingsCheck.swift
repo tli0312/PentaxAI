@@ -331,7 +331,7 @@ public enum SettingsReviewer {
     public static func review(plan: ShootingPlan, camera: CameraSnapshot, model: String, client: ChatAnswering,
                               timeout: TimeInterval) async -> SettingsCheckOutcome {
         guard !model.trimmingCharacters(in: .whitespaces).isEmpty else {
-            return .unavailable("No quick model is chosen under AI Server.")
+            return .unavailable("No quick model is chosen under Settings > AI Server.")
         }
         guard plan.isComplete else { return .unavailable("Say what you're about to shoot first.") }
         guard !camera.known.isEmpty else { return .unavailable("The camera reported no settings the app can name.") }
