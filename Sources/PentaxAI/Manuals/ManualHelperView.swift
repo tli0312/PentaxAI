@@ -9,6 +9,8 @@ struct ManualHelperView: View {
     @ObservedObject var model: ManualHelperModel
     @ObservedObject var library: ManualLibraryModel
     let link: CameraLink
+    /// Opens Settings > Manuals, where the search model is downloaded.
+    var openManualsSettings: () -> Void = {}
 
     var body: some View {
         HSplitView {
@@ -69,6 +71,16 @@ struct ManualHelperView: View {
             }
             if let progress = library.progress {
                 Label(progress, systemImage: "hourglass").font(.caption).foregroundStyle(.secondary)
+            }
+            if !library.hasSearchModel && !library.indexed.isEmpty {
+                HStack(spacing: 6) {
+                    Text("Searching by keywords only. The search model finds pages that use other words than your question.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Get It in Settings") { openManualsSettings() }
+                        .buttonStyle(.link)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             CameraBar(model: model, link: link)
         }

@@ -12,12 +12,13 @@ struct ManualLibraryView: View {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Manuals").font(.title2.weight(.semibold))
-                    Text("The Manual Helper answers from the PDFs in this folder. Downloads come only from Ricoh's sites, and only when you press Download.")
+                    Text("The Manual Helper answers from the PDFs in this folder. Manuals come only from Ricoh's sites and the search model only from Hugging Face, each only when you press Download.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 folderSection
                 downloadSection
+                searchModelSection
                 indexSection
             }
             .padding(20)
@@ -101,6 +102,78 @@ struct ManualLibraryView: View {
         }
     }
 
+    // MARK: Search model
+
+    private var searchModelSection: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Finds the right page even when your question uses other words than the manual, such as \"stars\" for Astrotracer. It runs on this Mac, so it needs no AI server. Without it, search goes by keywords only.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(spec.name).font(.callout.weight(.medium))
+                        Text(modelStatus).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    switch library.searchModel {
+                    case .missing:
+                        Button("Download") { library.downloadSearchModel() }
+                    case .downloading(let done, let total):
+                        ProgressView(value: Double(done), total: Double(max(total, 1)))
+                            .frame(width: 140)
+                        Button("Cancel") { library.cancelSearchModelDownload() }
+                    case .ready:
+                        if library.testingSearchModel {
+                            ProgressView().controlSize(.small)
+                        }
+                        Button("Test") { library.testSearchModel() }
+                            .disabled(library.testingSearchModel)
+                            .help("Loads the model and checks that it finds the right passage for a question.")
+                        Button("Delete") { library.deleteSearchModel() }
+                            .help("Removes the model from this Mac. Search goes back to keywords only.")
+                    }
+                }
+                if let problem = library.searchModelProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let test = library.searchModelTest {
+                    Text(test).font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                HStack(spacing: 4) {
+                    Text("Made by \(spec.maker), \(spec.licence) licence.")
+                    Link("Model page", destination: spec.page)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .padding(4)
+        } label: {
+            Text("Search by meaning").font(.headline)
+        }
+    }
+
+    private var spec: LocalModelSpec { library.modelStore.spec }
+
+    private var modelStatus: String {
+        switch library.searchModel {
+        case .missing:
+            return "Not downloaded. About \(Self.megabytes(spec.totalBytes)) from Hugging Face."
+        case .downloading(let done, let total):
+            return "Downloading: \(Self.megabytes(done)) of \(Self.megabytes(total))"
+        case .ready(let bytes):
+            return "On this Mac, \(Self.megabytes(bytes))"
+        }
+    }
+
+    private static func megabytes(_ bytes: Int64) -> String {
+        "\(String(format: "%.0f", Double(bytes) / 1_000_000)) MB"
+    }
+
     // MARK: Index
 
     private var indexSection: some View {
@@ -141,9 +214,9 @@ struct ManualLibraryView: View {
     }
 
     private var searchText: String {
-        library.embedModel.isEmpty
-            ? "No embedding model is set under Settings > AI Server, so search goes by keywords only."
-            : "Search uses keywords and \(library.embedModel)."
+        library.hasSearchModel
+            ? "Search uses keywords and \(library.embedModel), which runs on this Mac."
+            : "Search goes by keywords only. Download the search model above to search by meaning too."
     }
 }
 
@@ -216,7 +289,8 @@ private struct IndexedRow: View {
     }
 
     private var detail: String {
-        let search = file.hasMeaningSearch ? "keywords and meaning" : "keywords only"
+        let meaning = file.hasMeaningSearch && file.embedModel == library.embedModel
+        let search = meaning ? "keywords and meaning" : "keywords only"
         return "\(file.pages) pages, \(file.chunks) pieces, searched by \(search)"
     }
 }

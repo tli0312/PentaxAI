@@ -9,6 +9,26 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.6
+
+- **Manual search by meaning runs on this Mac.** The Manual Helper no longer
+  needs an embedding model on your AI server. Under **Settings > Manuals**,
+  **Search by meaning** downloads BAAI's
+  [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (MIT
+  licence, about 134 MB) from Hugging Face when you press **Download**. The
+  app fetches the three files at one fixed version, checks each file's size
+  and checksum, and keeps them in its support folder. It runs the model
+  itself with Apple's Accelerate framework: no Python, no extra app and no
+  server. **Test** loads it and checks that a question finds its passage;
+  **Delete** removes it.
+- **One rebuild after the download.** Once the model is there, the app gives
+  every indexed manual new vectors from it, without reading the PDFs again.
+  Vectors from your server's old embedding model are no longer used.
+- **Keywords still work without it.** Without the model, the Manual Helper
+  searches by keywords and says so, with a button to get the model.
+- **AI Server keeps only the chat models.** The Embedding model row and its
+  line in Test Connection are gone. Saved and exported profiles still open.
+
 ## What's in 0.5.1
 
 - **A tidier window.** The sidebar has four sections instead of ten rows:
@@ -168,7 +188,8 @@ server is off.
 - **Search index.** The PDFs are read into a small SQLite index on this Mac:
   keyword search (exact on menu names like AF.S) and, when an embedding model
   is set under **AI Server**, meaning search too. Without an embedding model
-  the helper still works on keywords. A PDF you add, change or remove is
+  the helper still works on keywords. (Since 0.6 the search model runs on
+  this Mac instead.) A PDF you add, change or remove is
   picked up the next time the app starts or you press **Check Folder Again**.
 - **Test questions.** **Make Test File** puts `test-questions.json` in the
   Manuals folder with example questions; fill in the printed page numbers
@@ -304,13 +325,21 @@ app's support folder on this Mac, and the photos you take with Take Picture
 stay in `Pictures/PentaxAI`; neither is sent anywhere. The downloader only fetches https links on
 Ricoh's sites.
 
+The search model comes from Hugging Face only when you press **Download**,
+at a fixed version, over https, and is checked before it's kept. Nothing is
+sent to Hugging Face but the requests for those files. The model then runs
+on this Mac: the manuals' text and your questions are never sent anywhere to
+be searched.
+
 ## How it's laid out
 
 - `Sources/AIClient`: the OpenAI-compatible client (model list, chat,
   embeddings), server profiles, and the rule on which addresses it may use.
 - `Sources/ManualIndex`: the manual helper's engine: the download list and
   downloader, reading PDF pages and their printed page numbers, the SQLite
-  search index, the camera settings the helper reads (with the K-1's status
+  search index, the on-Mac search model (`LocalEmbedding`: its download and
+  checks, a WordPiece tokenizer, a safetensors reader and a BERT encoder on
+  Accelerate), the camera settings the helper reads (with the K-1's status
   block map and the lens list), the check on the model's cited answer
   and its note on the camera, and the Settings Check's prompt and the
   checks on its findings.
@@ -337,3 +366,6 @@ through the shared engine. The lens names come from ExifTool's Pentax lens
 list (copyright Phil Harvey, free software under the same terms as Perl,
 used here under the GPL). The K-1's status block map follows pktriggercord's
 notes (LGPL 3).
+
+The search model, bge-small-en-v1.5 by BAAI (MIT licence), isn't part of the
+app or this repository; the app downloads it from Hugging Face when you ask.
