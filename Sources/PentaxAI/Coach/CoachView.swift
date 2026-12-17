@@ -11,22 +11,11 @@ struct CoachView: View {
     @ObservedObject var model: CoachModel
     @ObservedObject var link: CameraLink
 
-    /// Temporary, for finding why the page drew blank on one Mac: parts named
-    /// in PENTAXAI_COACH_WITHOUT (comma separated: header, focus, exposure,
-    /// tips, readings, and the header's rows title, modes, status) are
-    /// left out. Unset, every part shows.
-    private static let leftOut: Set<String> = Set(
-        (ProcessInfo.processInfo.environment["PENTAXAI_COACH_WITHOUT"] ?? "")
-            .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
-    private func shows(_ part: String) -> Bool { !Self.leftOut.contains(part) }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if shows("header") {
-                header
-                    .padding([.horizontal, .top], 18)
-                    .padding(.bottom, 10)
-            }
+            header
+                .padding([.horizontal, .top], 18)
+                .padding(.bottom, 10)
             Divider()
             // Everything here fits the window's default width: the controls
             // wrap onto more rows instead of making the page wider than the
@@ -35,50 +24,28 @@ struct CoachView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         liveView
-                            .background(sizeLog("live view"))
-                        if shows("focus") {
-                            focusBar
-                                .padding(.horizontal, 14)
-                                .padding(.top, 10)
-                        }
-                        if shows("exposure") {
-                            exposureBar
-                                .padding(.horizontal, 14)
-                                .padding(.top, 10)
-                        }
-                        if shows("tips") {
-                            tipStrip
-                                .padding(14)
-                        }
+                        focusBar
+                            .padding(.horizontal, 14)
+                            .padding(.top, 10)
+                        exposureBar
+                            .padding(.horizontal, 14)
+                            .padding(.top, 10)
+                        tipStrip
+                            .padding(14)
                     }
                 }
                 .frame(minWidth: 400, maxWidth: .infinity)
                 Divider()
-                if shows("readings") {
-                    ScrollView {
-                        readingsPane
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                            .textSelection(.enabled)
-                    }
-                    .frame(width: 260)
+                ScrollView {
+                    readingsPane
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .textSelection(.enabled)
                 }
-            }
-        }
-        .background(sizeLog("page"))
-        .onAppear {
-            if !Self.leftOut.isEmpty {
-                model.link.record("Coach: page drawn without " + Self.leftOut.sorted().joined(separator: ", "))
+                .frame(width: 260)
             }
         }
         .onDisappear { model.stopLiveView() }
-    }
-
-    /// Writes the size this part was drawn at to the session log, once.
-    private func sizeLog(_ part: String) -> some View {
-        GeometryReader { geo in
-            Color.clear.onAppear { model.pageShown(part, size: geo.size) }
-        }
     }
 
     // MARK: Header
@@ -86,53 +53,46 @@ struct CoachView: View {
     static let about = "Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. The camera's settings change only when you press Apply on a tip or pick a value under the picture, and a photo is taken only when you press Take Picture."
 
     /// The header: title, then shooting mode, Auto tips, Start Live View and
-    /// Coach on one row, then the camera line. Each row can be left out with
-    /// PENTAXAI_COACH_WITHOUT (title, modes, status) while this is checked.
+    /// Coach on one row, then the camera line.
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if shows("title") {
-                HStack {
-                    // The page's description is a tooltip: as a wrapping
-                    // paragraph here it left the whole window blank on
-                    // macOS 26 (Tong's runs pinned it to that one Text).
-                    Text("Live View Coach").font(.title2.weight(.semibold))
-                        .help(Self.about)
-                    Spacer()
-                    if link.liveViewActive {
-                        Text(String(format: "%.0f frames a second", model.framesPerSecond))
-                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    }
+            HStack {
+                // The page's description is a tooltip: as a wrapping
+                // paragraph here it left the whole window blank on
+                // macOS 26 (Tong's runs pinned it to that one Text).
+                Text("Live View Coach").font(.title2.weight(.semibold))
+                    .help(Self.about)
+                Spacer()
+                if link.liveViewActive {
+                    Text(String(format: "%.0f frames a second", model.framesPerSecond))
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            if shows("modes") {
-                HStack(spacing: 12) {
-                    Picker("Shooting", selection: $model.mode) {
-                        ForEach(ShootingMode.allCases) { mode in
-                            Text(mode.name).tag(mode)
-                        }
+            HStack(spacing: 12) {
+                Picker("Shooting", selection: $model.mode) {
+                    ForEach(ShootingMode.allCases) { mode in
+                        Text(mode.name).tag(mode)
                     }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 460)
-                    Toggle("Auto tips", isOn: $model.autoTips)
-                        .help("Ask for a tip by itself when the view has been steady for 2 seconds and the readings changed, at most once every 5 seconds.")
-                    Spacer()
-                    if link.liveViewActive {
-                        Button("Stop Live View") { model.stopLiveView() }
-                    } else {
-                        Button("Start Live View") { model.startLiveView() }
-                            .disabled(!link.isTethered || model.body == nil)
-                    }
-                    Button("Coach") { model.coach() }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!link.liveViewActive || model.readings == nil)
-                        .help("Ask for a tip now.")
                 }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 460)
+                Toggle("Auto tips", isOn: $model.autoTips)
+                    .help("Ask for a tip by itself when the view has been steady for 2 seconds and the readings changed, at most once every 5 seconds.")
+                Spacer()
+                if link.liveViewActive {
+                    Button("Stop Live View") { model.stopLiveView() }
+                } else {
+                    Button("Start Live View") { model.startLiveView() }
+                        .disabled(!link.isTethered || model.body == nil)
+                }
+                Button("Coach") { model.coach() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!link.liveViewActive || model.readings == nil)
+                    .help("Ask for a tip now.")
             }
-            if shows("status") {
-                HStack(spacing: 8) {
-                    Image(systemName: "camera").foregroundStyle(.secondary)
-                    Text(cameraStatus).font(.caption).foregroundStyle(.secondary)
-                }
+            HStack(spacing: 8) {
+                Image(systemName: "camera").foregroundStyle(.secondary)
+                Text(cameraStatus).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

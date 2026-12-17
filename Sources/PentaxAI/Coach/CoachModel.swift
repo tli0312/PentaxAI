@@ -134,14 +134,6 @@ final class CoachModel: ObservableObject {
         }
     }
 
-    /// Notes in the session log that the page was drawn, and how big, so a
-    /// log shows whether the page appeared when it looks empty.
-    func pageShown(_ part: String, size: CGSize) {
-        let camera = link.isTethered ? "in Pentax control mode" : (link.hasCamera ? "connected, not in control mode" : "not connected")
-        link.record(String(format: "Coach: %@ shown, %.0f × %.0f points; camera %@, body %@",
-                           part, size.width, size.height, camera, body == nil ? "not known yet" : "known"))
-    }
-
     func stopLiveView() {
         cancelRequest()
         if link.liveViewActive { link.setLiveView(false) }
