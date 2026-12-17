@@ -11,11 +11,21 @@ struct CoachView: View {
     @ObservedObject var model: CoachModel
     @ObservedObject var link: CameraLink
 
+    /// Temporary, for finding why the page drew blank on one Mac: parts named
+    /// in PENTAXAI_COACH_WITHOUT (comma separated: header, focus, exposure,
+    /// tips, readings) are left out. Unset, every part shows.
+    private static let leftOut: Set<String> = Set(
+        (ProcessInfo.processInfo.environment["PENTAXAI_COACH_WITHOUT"] ?? "")
+            .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
+    private func shows(_ part: String) -> Bool { !Self.leftOut.contains(part) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-                .padding([.horizontal, .top], 18)
-                .padding(.bottom, 10)
+            if shows("header") {
+                header
+                    .padding([.horizontal, .top], 18)
+                    .padding(.bottom, 10)
+            }
             Divider()
             // Everything here fits the window's default width: the controls
             // wrap onto more rows instead of making the page wider than the
@@ -25,28 +35,41 @@ struct CoachView: View {
                     VStack(spacing: 0) {
                         liveView
                             .background(sizeLog("live view"))
-                        focusBar
-                            .padding(.horizontal, 14)
-                            .padding(.top, 10)
-                        exposureBar
-                            .padding(.horizontal, 14)
-                            .padding(.top, 10)
-                        tipStrip
-                            .padding(14)
+                        if shows("focus") {
+                            focusBar
+                                .padding(.horizontal, 14)
+                                .padding(.top, 10)
+                        }
+                        if shows("exposure") {
+                            exposureBar
+                                .padding(.horizontal, 14)
+                                .padding(.top, 10)
+                        }
+                        if shows("tips") {
+                            tipStrip
+                                .padding(14)
+                        }
                     }
                 }
                 .frame(minWidth: 400, maxWidth: .infinity)
                 Divider()
-                ScrollView {
-                    readingsPane
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .textSelection(.enabled)
+                if shows("readings") {
+                    ScrollView {
+                        readingsPane
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .textSelection(.enabled)
+                    }
+                    .frame(width: 260)
                 }
-                .frame(width: 260)
             }
         }
         .background(sizeLog("page"))
+        .onAppear {
+            if !Self.leftOut.isEmpty {
+                model.link.record("Coach: page drawn without " + Self.leftOut.sorted().joined(separator: ", "))
+            }
+        }
         .onDisappear { model.stopLiveView() }
     }
 
@@ -181,11 +204,7 @@ struct CoachView: View {
                 Button {
                     model.takePicture()
                 } label: {
-                    if model.isTakingPicture {
-                        Label("Taking…", systemImage: "camera.fill")
-                    } else {
-                        Label("Take Picture", systemImage: "camera.fill")
-                    }
+                    Label(model.isTakingPicture ? "Taking…" : "Take Picture", systemImage: "camera.fill")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!link.isTethered || model.isTakingPicture)
