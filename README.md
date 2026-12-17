@@ -9,6 +9,24 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.4
+
+- **Manual Helper reads your camera.** With a camera on USB, the helper reads
+  its current settings before it answers (exposure mode, aperture, shutter
+  speed, ISO, exposure compensation, white balance, AF or MF, metering,
+  drive and file format) and shows the ones your question is about next to
+  the answer, as in "Your K-1 now: Focus: Manual focus (MF)". The model gets
+  those settings too, so it can say "your camera is in MF, so switch to AF
+  first". That note is checked like the rest of the answer: a note that
+  names a number the camera didn't report is dropped. It only reads; nothing
+  in the Manual Helper ever changes a setting on the camera.
+- **Show Settings** above the questions lists everything the camera reported
+  and when, with **Read Again**. A value the app can't name yet shows its
+  camera code and is never sent to the model. Turn off **Use camera
+  settings** to ask without them. Settings are only used when the question
+  is about the connected camera's manual.
+- The lens isn't read: the camera doesn't report it over USB.
+
 ## What's in 0.3
 
 - **Manual Helper.** Ask a question about a setting or a menu and get a short
@@ -86,13 +104,16 @@ You need the Xcode Command Line Tools (or full Xcode). If `swift --version`
 doesn't print a version, install them with `xcode-select --install`. Xcode
 itself is never needed.
 
-1. Bring PentaxUtility up to date. Its `main` has the engine PentaxAI needs:
+1. Bring PentaxUtility up to date and add the engine change PentaxAI 0.4
+   needs (reading camera settings), which isn't in PentaxUtility's `main` yet:
    ```sh
    cd ~/Code/PentaxUtility
    git switch main && git pull
+   git switch -c engine-camera-settings
+   git am ../PentaxAI/engine-patches/0003-Engine-read-camera-settings-for-other-apps.patch
    swift run RunTests
    ```
-   The tests end with `All 145 tests passed`.
+   The tests end with `All 146 tests passed`.
 2. Build the app and run PentaxAI's tests (no camera, network or AI server
    needed for the tests):
    ```sh
@@ -100,7 +121,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 76 tests passed`. The app lands in
+   The tests end with `All 81 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
@@ -143,7 +164,9 @@ there.
 Camera manuals go in the `Manuals/` folder in this project, and the search
 index lives in the app's support folder on this Mac; neither is ever
 committed. For a manual question, the AI server gets the question, the camera
-model and the few manual excerpts that matched (and a picture of up to two of
+model, the camera's current settings when it's connected (only the ones
+the app can name, never a serial number) and the few manual excerpts that
+matched (and a picture of up to two of
 those pages, when a page is mostly a diagram or shows button icons). The downloader only fetches https links on
 Ricoh's sites.
 
@@ -153,7 +176,8 @@ Ricoh's sites.
   embeddings), server profiles, and the rule on which addresses it may use.
 - `Sources/ManualIndex`: the manual helper's engine: the download list and
   downloader, reading PDF pages and their printed page numbers, the SQLite
-  search index, and the check on the model's cited answer.
+  search index, the camera settings the helper reads, and the check on the
+  model's cited answer and its note on the camera.
 - `Sources/Reports`: each report's verdict, prompt, charts, and the check that
   the model only used numbers it was given. It reads the runs PentaxUtility
   saves; it never writes them.
@@ -161,6 +185,8 @@ Ricoh's sites.
   report screens, Manual Helper and Manuals screens.
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, and the privacy check.
+- `engine-patches`: the PentaxUtility change this needs, until it's merged
+  there. The earlier patches are now part of PentaxUtility's `main`.
 
 ## Licence
 

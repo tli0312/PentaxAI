@@ -3,6 +3,8 @@ import AppKit
 import Foundation
 import ManualIndex
 import PDFKit
+import PTPKit
+import ToolKit
 
 /// Questions and answers in the Manual Helper, and the page preview.
 @MainActor
@@ -23,6 +25,8 @@ final class ManualHelperModel: ObservableObject {
         var state: State
         /// Said when meaning search couldn't take part.
         var searchNote: String?
+        /// The connected camera's settings when the question was asked.
+        var camera: CameraSnapshot?
     }
 
     struct Preview: Equatable {
@@ -47,13 +51,28 @@ final class ManualHelperModel: ObservableObject {
     @Published private(set) var testRows: [TestRow] = []
     @Published private(set) var testsRunning = false
     @Published private(set) var testsNote: String?
+    /// Read the connected camera's settings for each question. Read only:
+    /// the helper never changes a setting.
+    @Published var useCamera: Bool {
+        didSet { UserDefaults.standard.set(useCamera, forKey: Self.useCameraKey) }
+    }
+    /// The camera's settings as last read, for the settings list.
+    @Published private(set) var lastSnapshot: CameraSnapshot?
+    @Published private(set) var readingCamera = false
 
     let library: ManualLibraryModel
     let settings: AISettingsStore
+    /// The camera connection, set by the app.
+    weak var link: CameraLink?
+
+    private static let useCameraKey = "ManualHelper.useCamera"
+    /// How long a question waits for the camera to answer the settings read.
+    static let cameraWait: TimeInterval = 2
 
     init(library: ManualLibraryModel, settings: AISettingsStore) {
         self.library = library
         self.settings = settings
+        useCamera = UserDefaults.standard.object(forKey: Self.useCameraKey) as? Bool ?? true
     }
 
     var isBusy: Bool {
@@ -75,7 +94,9 @@ final class ManualHelperModel: ObservableObject {
         entries.insert(entry, at: 0)
         let id = entry.id
         Task {
-            let (state, note) = await answer(text, body: entry.body) { [weak self] state in
+            let camera = await readCamera(for: entry.body)
+            update(id) { $0.camera = camera }
+            let (state, note) = await answer(text, body: entry.body, camera: camera) { [weak self] state in
                 self?.update(id) { $0.state = state }
             }
             update(id) {
@@ -96,7 +117,8 @@ final class ManualHelperModel: ObservableObject {
 
     /// Searches the manuals and asks the quick model. `progress` hears when
     /// the model is being asked.
-    private func answer(_ question: String, body: String, progress: (State) -> Void) async -> (State, String?) {
+    private func answer(_ question: String, body: String, camera: CameraSnapshot? = nil,
+                        progress: (State) -> Void) async -> (State, String?) {
         guard let index = library.index else {
             return (.failed("The manual index couldn't be opened: \(library.indexProblem ?? "unknown problem")."), nil)
         }
@@ -116,7 +138,7 @@ final class ManualHelperModel: ObservableObject {
         guard case .success(let (client, profile)) = made else {
             var why = "No AI server is set up, so here are the closest pages."
             if case .failure(let error) = made { why = "\(error.description) Here are the closest pages." }
-            let state: State = result.hits.isEmpty ? State.answered(Self.nothingFound(question))
+            let state: State = result.hits.isEmpty ? State.answered(Self.nothingFound(question, camera: camera))
                 : State.pagesOnly(why: why, hits: result.hits)
             return (state, result.note)
         }
@@ -128,7 +150,8 @@ final class ManualHelperModel: ObservableObject {
         if !result.hits.isEmpty { progress(.answering(model: model)) }
         let images = await pageImages(for: result.hits, longEdge: profile.imageLongEdge)
         let outcome = await ManualAnswerer.answer(question: question, body: body, sources: result.hits, images: images,
-                                                  model: model, client: client, timeout: AIClient.quickTimeout)
+                                                  camera: camera, model: model, client: client,
+                                                  timeout: AIClient.quickTimeout)
         switch outcome {
         case .answered(let reply):
             return (.answered(reply), result.note)
@@ -147,11 +170,62 @@ final class ManualHelperModel: ObservableObject {
         return "No \(body) manual is indexed. Download it or add the PDF under Manuals."
     }
 
-    private static func nothingFound(_ question: String) -> ManualReply {
+    private static func nothingFound(_ question: String, camera: CameraSnapshot?) -> ManualReply {
         ManualReply(question: question,
                     answer: ManualAnswer(answer: "The manual doesn't cover this: no page matched the question.",
                                          steps: [], citations: [], unsure: true),
-                    sources: [], model: "", seconds: 0)
+                    sources: [], model: "", seconds: 0, camera: camera)
+    }
+
+    // MARK: The camera's settings
+
+    /// The body of the camera in Pentax control mode, such as "K-1".
+    var connectedBody: String? {
+        guard let link, link.isTethered else { return nil }
+        return library.connectedBody
+    }
+
+    /// Reads the connected camera's settings for a question about `body`:
+    /// nil when the switch is off, no camera is in control mode, or the
+    /// question is about another camera. Waits up to `cameraWait` for the
+    /// camera; if it doesn't answer in time, the settings read last are used.
+    func readCamera(for body: String) async -> CameraSnapshot? {
+        guard useCamera, let link, let connected = connectedBody else { return nil }
+        guard body.isEmpty || ManualCatalog.sameBody(body, connected) else { return nil }
+        let asked = Date()
+        readingCamera = true
+        defer { readingCamera = false }
+        if link.readSettings(properties: CameraSnapshot.propertyCodes) {
+            let deadline = asked.addingTimeInterval(Self.cameraWait)
+            while Date() < deadline, (link.settingsReadAt ?? .distantPast) < asked {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+        }
+        guard link.isTethered else { return nil }
+        let snapshot = Self.snapshot(of: link, body: connected)
+        lastSnapshot = snapshot
+        return snapshot
+    }
+
+    /// Reads the settings for the settings list, without a question.
+    func refreshCamera() {
+        Task { _ = await readCamera(for: "") }
+    }
+
+    static func snapshot(of link: CameraLink, body: String) -> CameraSnapshot {
+        let exposure: [ExposureReading] = link.controls.map { control in
+            let key: CameraSetting.Key
+            switch control.kind {
+            case .aperture: key = .aperture
+            case .shutter: key = .shutter
+            case .iso: key = .iso
+            case .exposureComp: key = .exposureComp
+            }
+            return ExposureReading(key: key, label: control.currentLabel)
+        }
+        let properties = link.properties.mapValues(\.current)
+        return CameraSnapshot.make(body: body, exposure: exposure, conditions: link.conditions,
+                                   properties: properties, readAt: link.settingsReadAt ?? Date())
     }
 
     /// Pictures of pages whose text can't say everything: pages that are

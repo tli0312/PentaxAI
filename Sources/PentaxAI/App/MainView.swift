@@ -29,7 +29,7 @@ struct MainView: View {
             case .health:
                 RunReportView(model: app.health, settings: app.settings).id(AppModel.Screen.health)
             case .manualHelper:
-                ManualHelperView(model: app.manualHelper, library: manuals)
+                ManualHelperView(model: app.manualHelper, library: manuals, link: app.link)
             case .manuals:
                 ManualLibraryView(library: manuals)
             case .aiServer:

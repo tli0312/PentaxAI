@@ -81,7 +81,12 @@ await runTest("ManualAnswerTests.testStepsLoseTheirOwnNumbers") { ManualAnswerTe
 await runTest("ManualTestQuestionTests.testTheTestFileAndItsVerdicts") { try ManualTestQuestionTests().testTheTestFileAndItsVerdicts() }
 await runTest("ManualDownloadTests.testAPDFIsSavedUnderTheBodyName") { try await ManualDownloadTests().testAPDFIsSavedUnderTheBodyName() }
 await runTest("ManualDownloadTests.testBadDownloadsAreRefused") { await ManualDownloadTests().testBadDownloadsAreRefused() }
+await runTest("CameraSettingsTests.testSettingsGetNamesFromTheStandardAndTheStatusBlock") { CameraSettingsTests().testSettingsGetNamesFromTheStandardAndTheStatusBlock() }
+await runTest("CameraSettingsTests.testQuestionsPickTheirSettings") { CameraSettingsTests().testQuestionsPickTheirSettings() }
+await runTest("CameraSettingsTests.testPromptCarriesOnlyKnownSettingsForTheSameCamera") { CameraSettingsTests().testPromptCarriesOnlyKnownSettingsForTheSameCamera() }
+await runTest("CameraSettingsTests.testCameraNoteIsCheckedAgainstTheCamera") { CameraSettingsTests().testCameraNoteIsCheckedAgainstTheCamera() }
+await runTest("CameraSettingsTests.testAnswerKeepsAGoodNoteAndDropsABadOne") { await CameraSettingsTests().testAnswerKeepsAGoodNoteAndDropsABadOne() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 76 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 81 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

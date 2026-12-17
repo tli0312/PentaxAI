@@ -45,11 +45,15 @@ let package = Package(
 
         // The manual helper: the download list, reading the manuals in the
         // Manuals folder, the search index (SQLite with full-text search and
-        // the embedding model's vectors), and answers that cite their pages.
+        // the embedding model's vectors), answers that cite their pages, and
+        // the connected camera's current settings beside them (read only).
         // Uses the SQLite and PDFKit that come with macOS.
         .target(
             name: "ManualIndex",
-            dependencies: ["AIClient"],
+            dependencies: [
+                "AIClient",
+                .product(name: "PTPKit", package: "PentaxUtility"),
+            ],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
                 .linkedFramework("PDFKit"),
@@ -87,6 +91,7 @@ let package = Package(
                 "AIClient",
                 "ManualIndex",
                 "Reports",
+                .product(name: "PTPKit", package: "PentaxUtility"),
                 .product(name: "ImageKit", package: "PentaxUtility"),
                 .product(name: "ToolKit", package: "PentaxUtility"),
             ],

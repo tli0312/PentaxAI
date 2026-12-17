@@ -1,11 +1,13 @@
 import ManualIndex
 import SwiftUI
+import ToolKit
 
 /// Ask a question, get a short answer with the menu steps and the manual
 /// pages it came from. A page chip opens that page beside the answer.
 struct ManualHelperView: View {
     @ObservedObject var model: ManualHelperModel
     @ObservedObject var library: ManualLibraryModel
+    let link: CameraLink
 
     var body: some View {
         HSplitView {
@@ -67,6 +69,7 @@ struct ManualHelperView: View {
             if let progress = library.progress {
                 Label(progress, systemImage: "hourglass").font(.caption).foregroundStyle(.secondary)
             }
+            CameraBar(model: model, link: link)
         }
     }
 
@@ -127,6 +130,11 @@ private struct EntryCard: View {
     let entry: ManualHelperModel.Entry
     let open: (ManualHit) -> Void
 
+    private var reply: ManualReply? {
+        if case .answered(let reply) = entry.state { return reply }
+        return nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -137,6 +145,9 @@ private struct EntryCard: View {
                 }
             }
             StateView(state: entry.state, open: open)
+            if let camera = entry.camera {
+                CameraNoteView(camera: camera, question: entry.question, reply: reply)
+            }
             if let note = entry.searchNote {
                 Label(note, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
             }
@@ -330,6 +341,126 @@ private struct TestRowView: View {
         case .some(true): return .green
         case .some(false): return .red
         case .none: return .secondary
+        }
+    }
+}
+
+// MARK: The camera's settings
+
+/// Whether answers include the connected camera's settings, and the
+/// settings as last read. Watches the camera link on its own, so the rest of
+/// the screen doesn't redraw each time the camera's status changes.
+private struct CameraBar: View {
+    @ObservedObject var model: ManualHelperModel
+    @ObservedObject var link: CameraLink
+    @State private var showSettings = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Image(systemName: "camera").foregroundStyle(.secondary)
+                Text(status).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Toggle("Use camera settings", isOn: $model.useCamera)
+                    .toggleStyle(.checkbox)
+                    .font(.caption)
+                    .help("Reads the connected camera's settings for each question and shows them beside the answer. Nothing on the camera is changed.")
+                if link.isTethered {
+                    Button(showSettings ? "Hide Settings" : "Show Settings") {
+                        showSettings.toggle()
+                        if showSettings { model.refreshCamera() }
+                    }
+                    .font(.caption)
+                }
+            }
+            if showSettings && link.isTethered {
+                CameraSettingsList(model: model)
+            }
+        }
+    }
+
+    private var status: String {
+        guard link.isTethered, let body = model.connectedBody else {
+            return link.hasCamera ? "The camera isn't in Pentax control mode, so answers come from the manual alone."
+                : "No camera connected. Answers come from the manual alone."
+        }
+        return model.useCamera ? "\(body) connected: each answer shows how it's set right now. Read only; nothing is changed."
+            : "\(body) connected. Its settings aren't read while the box is off."
+    }
+}
+
+/// Every setting the helper read, with the camera's own code, for checking
+/// that the names match what the camera shows.
+private struct CameraSettingsList: View {
+    @ObservedObject var model: ManualHelperModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                if let snapshot = model.lastSnapshot {
+                    Text("\(snapshot.body), read at \(snapshot.readAt.formatted(date: .omitted, time: .standard))")
+                        .font(.caption.weight(.medium))
+                }
+                Spacer()
+                Button(model.readingCamera ? "Reading…" : "Read Again") { model.refreshCamera() }
+                    .font(.caption)
+                    .disabled(model.readingCamera)
+            }
+            if let snapshot = model.lastSnapshot {
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
+                    ForEach(snapshot.settings) { setting in
+                        GridRow {
+                            Text(setting.name).foregroundStyle(.secondary)
+                            Text(setting.value).foregroundStyle(setting.known ? Color.primary : Color.secondary)
+                            Text(setting.source + (setting.known ? "" : ", not sent to the model"))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+                .font(.caption)
+                .textSelection(.enabled)
+            } else if model.readingCamera {
+                ProgressRow(text: "Reading the camera…")
+            }
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.06)))
+    }
+}
+
+/// Under an answer: how the camera is set for what the question is about,
+/// and the model's sentence on it.
+private struct CameraNoteView: View {
+    let camera: CameraSnapshot
+    let question: String
+    let reply: ManualReply?
+
+    var body: some View {
+        let settings = camera.relevant(to: question)
+        let note = reply?.answer.cameraNote ?? ""
+        if !settings.isEmpty || !note.isEmpty || reply?.cameraNoteDropped != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                if !settings.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("Your \(camera.body) now:").font(.caption.weight(.semibold))
+                        Text(settings.map { "\($0.name): \($0.value)" }.joined(separator: "  ·  "))
+                            .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if !note.isEmpty {
+                    Text(note).font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
+                if let dropped = reply?.cameraNoteDropped {
+                    Text("A note on your camera was left out: \(dropped).")
+                        .font(.caption2).foregroundStyle(.tertiary)
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.08)))
+            .help("Read from the camera over USB at \(camera.readAt.formatted(date: .omitted, time: .standard)).")
         }
     }
 }
