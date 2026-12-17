@@ -1,0 +1,112 @@
+From 56669f4162bcc238c1065bf9053c9c6449f5ce6a Mon Sep 17 00:00:00 2001
+From: Tong Li <4845462+tli0312@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 06:21:59 +0000
+Subject: [PATCH] Engine: photos, autofocus and focus moves for other apps
+ (CameraLink)
+
+---
+ Sources/ToolKit/CameraLink.swift | 53 +++++++++++++++++++++++++++++++-
+ docs/PROTOCOL.md                 |  2 ++
+ 2 files changed, 54 insertions(+), 1 deletion(-)
+
+diff --git a/Sources/ToolKit/CameraLink.swift b/Sources/ToolKit/CameraLink.swift
+index 9b60aa2..c8011ce 100644
+--- a/Sources/ToolKit/CameraLink.swift
++++ b/Sources/ToolKit/CameraLink.swift
+@@ -39,6 +39,8 @@ public final class CameraLink: ObservableObject {
+     @Published public private(set) var settingsReadAt: Date?
+     @Published public private(set) var captureState: CaptureState = .idle
+     @Published public private(set) var liveViewActive = false
++    /// The last ordinary photo saved to `saveFolder` (not a side shot).
++    @Published public private(set) var lastPhoto: URL?
+     @Published public private(set) var problem: String?
+ 
+     /// Called for every side shot the camera sends back.
+@@ -46,6 +48,10 @@ public final class CameraLink: ObservableObject {
+     /// Called with each live view frame (a JPEG, about 720 × 480) while
+     /// live view runs. Frames are not kept.
+     public var onLiveViewFrame: ((Data) -> Void)?
++    /// Called for every ordinary photo saved to `saveFolder`.
++    public var onPhotoSaved: ((URL) -> Void)?
++    /// Swaps near and far for `focus(steps:)`, for a body that turns the other way.
++    public var reverseFocus = false
+     /// Called once a body is connected.
+     public var onConnected: ((CameraSummary) -> Void)?
+     /// Every log line, for the app's log view. Lines also go to `log`.
+@@ -212,7 +218,11 @@ public final class CameraLink: ObservableObject {
+             if let kind { showProblem("\(kind.what) didn't come from the camera. Check the camera, its exposure and the memory card.") }
+         case .liveViewFrame(let data):
+             onLiveViewFrame?(data)
+-        case .photoSaved, .cameraInfo, .clock, .stuckPhoto, .diagnosticsReport:
++        case .photoSaved(let photo):
++            record("Photo saved: \(photo.url.lastPathComponent)")
++            lastPhoto = photo.url
++            onPhotoSaved?(photo.url)
++        case .cameraInfo, .clock, .stuckPhoto, .diagnosticsReport:
+             break
+         }
+     }
+@@ -263,6 +273,47 @@ public final class CameraLink: ObservableObject {
+         return true
+     }
+ 
++    /// Takes an ordinary photo, saved to `saveFolder`. Live view stays on
++    /// (its frames pause for a moment after the shot). With `autofocus` the
++    /// camera focuses first; without it, focus stays where it is. Returns
++    /// false when the camera isn't in Pentax control mode.
++    @discardableResult
++    public func takePhoto(autofocus: Bool) -> Bool {
++        guard isTethered, let engine else {
++            showProblem("Taking a photo needs a camera in Pentax control mode.")
++            return false
++        }
++        record(autofocus ? "Taking a photo with autofocus" : "Taking a photo without autofocus")
++        Task { await engine.enqueue(.capture(autofocus: autofocus)) }
++        return true
++    }
++
++    /// Autofocus without taking a photo. Returns false when the camera isn't
++    /// in Pentax control mode.
++    @discardableResult
++    public func autofocus() -> Bool {
++        guard isTethered, let engine else { return false }
++        record("Autofocus")
++        Task { await engine.enqueue(.autofocusOnly) }
++        return true
++    }
++
++    /// Moves focus: positive steps farther, negative nearer (swapped with
++    /// `reverseFocus`). Pentax bodies move the lens only in live view, so
++    /// this returns false, with a problem shown, when live view is off.
++    @discardableResult
++    public func focus(steps: Int) -> Bool {
++        guard isTethered, let engine, steps != 0 else { return false }
++        guard liveViewActive else {
++            showProblem("Focus moves need live view on: the camera doesn't move the lens without it.")
++            return false
++        }
++        let sent = reverseFocus ? -steps : steps
++        record("Focus \(steps > 0 ? "farther" : "nearer") \(abs(steps))")
++        Task { await engine.enqueue(.focus(steps: sent)) }
++        return true
++    }
++
+     /// Reads the camera's settings again without changing any: the exposure
+     /// controls, then the given properties (such as 0x5005 white balance).
+     /// `settingsReadAt` moves on when the camera has answered. Returns false
+diff --git a/docs/PROTOCOL.md b/docs/PROTOCOL.md
+index 4a197c2..147f1b0 100644
+--- a/docs/PROTOCOL.md
++++ b/docs/PROTOCOL.md
+@@ -109,6 +109,8 @@ Other settings can be read with the engine's `readProperties` command (0x1014 fo
+ 
+ White balance (0x5005) is the one such property that can also be written, with `writeProperty` (0x1016 SetDevicePropValue, encoded in the descriptor's own data type). The engine first reads the descriptor and refuses when the camera marks it read-only or doesn't list the value, then reads it back after 0.35 s. `CameraLink.writeProperty` only passes 0x5005 on; PentaxAI's live view coach uses it for its Apply button, which you press for each change. Writing 0x5005 on the K-1, KP and K-3 Mark III is *not yet tried*.
+ 
++`CameraLink` also passes on ordinary capture (`takePhoto(autofocus:)`, the engine's `capture` command, saved to the app's `saveFolder` and reported through `onPhotoSaved` and `lastPhoto`), `autofocus()` (`autofocusOnly`) and `focus(steps:)` (the engine's `focus`, refused by `CameraLink` while live view is off, with its own `reverseFocus` for bodies that turn the other way). These run the same engine steps as the Tether tool's Take Photo, AF and focus buttons; PentaxAI's live view coach uses them, each only on a press.
++
+ The descriptor's "current value" can lag, and the K-1 Mark II sometimes accepted a change and ignored it. PentaxTether reads the setting back 0.35 s after a change and logs any difference. Sending data to the camera (a write) is the one direction where ImageCaptureCore's pass-through has been reported to time out on some cameras, so watch for that in the log.
+ 
+ ## Live view and focus
+-- 
+2.43.0
+

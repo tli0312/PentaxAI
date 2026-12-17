@@ -60,11 +60,26 @@ let package = Package(
             ]
         ),
 
+        // The live view coach without the window: readings from a frame's
+        // pixels (clipping, brightness, focus peaking, movement, stars), the
+        // warnings, the prompt and its checks, when to ask, the settings a tip
+        // may suggest, and the saved sessions. No camera or AppKit, so it is
+        // tested with made-up frames and a fake server.
+        .target(
+            name: "Coach",
+            dependencies: [
+                "AIClient",
+                "ManualIndex",
+                .product(name: "ImageKit", package: "PentaxUtility"),
+            ]
+        ),
+
         // The app: SwiftUI window, settings, Keychain and the camera.
         .executableTarget(
             name: "PentaxAI",
             dependencies: [
                 "AIClient",
+                "Coach",
                 "ManualIndex",
                 "Reports",
                 .product(name: "PTPKit", package: "PentaxUtility"),
@@ -77,6 +92,7 @@ let package = Package(
                 .linkedFramework("PDFKit"),
                 .linkedFramework("Security"),
                 .linkedFramework("SwiftUI"),
+                .linkedFramework("Vision"),
             ]
         ),
 
@@ -89,6 +105,7 @@ let package = Package(
             name: "PentaxAITests",
             dependencies: [
                 "AIClient",
+                "Coach",
                 "ManualIndex",
                 "Reports",
                 .product(name: "PTPKit", package: "PentaxUtility"),

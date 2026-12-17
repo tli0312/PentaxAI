@@ -96,6 +96,30 @@ await runTest("SettingsCheckTests.testAReviewGetsOneMoreTryThenKeepsWhatPasses")
 await runTest("SettingsCheckTests.testEverythingFitsAndWhenThereIsNoReview") { await SettingsCheckTests().testEverythingFitsAndWhenThereIsNoReview() }
 await runTest("SettingsCheckTests.testEachChangeSearchesTheManualForItsSetting") { SettingsCheckTests().testEachChangeSearchesTheManualForItsSetting() }
 
+await runTest("LiveReadingsTests.testClippingAndBrightnessAreCounted") { LiveReadingsTests().testClippingAndBrightnessAreCounted() }
+await runTest("LiveReadingsTests.testOneClippedChannelCounts") { LiveReadingsTests().testOneClippedChannelCounts() }
+await runTest("LiveReadingsTests.testFocusPeakingFindsWhereTheSharpDetailIs") { LiveReadingsTests().testFocusPeakingFindsWhereTheSharpDetailIs() }
+await runTest("LiveReadingsTests.testMotionComparesWithTheFrameBefore") { LiveReadingsTests().testMotionComparesWithTheFrameBefore() }
+await runTest("LiveReadingsTests.testATinyFrameGivesEmptyReadings") { LiveReadingsTests().testATinyFrameGivesEmptyReadings() }
+await runTest("CoachWarningTests.testWarningsFollowTheShootingMode") { CoachWarningTests().testWarningsFollowTheShootingMode() }
+await runTest("CoachWarningTests.testTextIsWrittenTheSameWayOnScreenAndInThePrompt") { CoachWarningTests().testTextIsWrittenTheSameWayOnScreenAndInThePrompt() }
+await runTest("CoachWarningTests.testFocusMovesAreSaidInPlainWords") { CoachWarningTests().testFocusMovesAreSaidInPlainWords() }
+await runTest("CoachChangeTests.testChangesAreFoundOnTheCamerasOwnList") { try CoachChangeTests().testChangesAreFoundOnTheCamerasOwnList() }
+await runTest("CoachChangeTests.testAChangeTheCameraDoesNotListIsRefused") { CoachChangeTests().testAChangeTheCameraDoesNotListIsRefused() }
+await runTest("CoachChangeTests.testApplyChecksTheCameraAsItIsNow") { try CoachChangeTests().testApplyChecksTheCameraAsItIsNow() }
+await runTest("CoachTipTests.testThePromptCarriesReadingsAndRangesButNoCodes") { CoachTipTests().testThePromptCarriesReadingsAndRangesButNoCodes() }
+await runTest("CoachTipTests.testRepliesAreReadWithWordsAroundThem") { try CoachTipTests().testRepliesAreReadWithWordsAroundThem() }
+await runTest("CoachTipTests.testAGoodTipComesWithItsChange") { await CoachTipTests().testAGoodTipComesWithItsChange() }
+await runTest("CoachTipTests.testANumberFromNowhereGetsOneMoreTry") { await CoachTipTests().testANumberFromNowhereGetsOneMoreTry() }
+await runTest("CoachTipTests.testTwoBadRepliesMeanNoTip") { await CoachTipTests().testTwoBadRepliesMeanNoTip() }
+await runTest("CoachTipTests.testAChangeOffTheListIsLeftOffAndTheTipKept") { await CoachTipTests().testAChangeOffTheListIsLeftOffAndTheTipKept() }
+await runTest("CoachTipTests.testServerRefusalsDropThePictureThenTheSchema") { await CoachTipTests().testServerRefusalsDropThePictureThenTheSchema() }
+await runTest("CoachTipTests.testNoQuickModelOrNoServerMeansNoTip") { await CoachTipTests().testNoQuickModelOrNoServerMeansNoTip() }
+await runTest("CoachTipTests.testNumbersCanBeRoundedButNotMadeUp") { CoachTipTests().testNumbersCanBeRoundedButNotMadeUp() }
+await runTest("CoachSchedulerTests.testAutoTipsWaitForASteadyViewAndAChange") { CoachSchedulerTests().testAutoTipsWaitForASteadyViewAndAChange() }
+await runTest("CoachSchedulerTests.testWhatCountsAsAChange") { CoachSchedulerTests().testWhatCountsAsAChange() }
+await runTest("CoachSchedulerTests.testSessionsAreSavedWithTheirRatings") { try CoachSchedulerTests().testSessionsAreSavedWithTheirRatings() }
+
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 90 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 112 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

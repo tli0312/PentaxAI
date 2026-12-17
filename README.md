@@ -9,6 +9,66 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.5
+
+- **Live View Coach.** A new screen that turns on the camera's live view
+  and shows it on the Mac, with readings worked out from each frame: how
+  much of the frame is clipped white (and in the top third, where the sky
+  usually is, and per colour), how much is clipped black, the brightness
+  spread, how much of the frame focus peaking marks and where, the
+  horizon's tilt (from Apple's Vision framework), whether the view is
+  moving, and in Astro the stars found and their size. Warnings show over
+  the picture when one of these crosses its line. The readings and
+  warnings need no AI server.
+- **One tip at a time.** Press **Coach**, or leave **Auto tips** on and the
+  coach asks by itself once the view has been steady for 2 seconds and
+  something changed since the last tip, at most once every 5 seconds. A
+  newer request cancels an older one, and a tip that was on its way when
+  the view moved is dropped. The quick model gets the frame (720 × 480,
+  made fresh from the pixels, so no metadata), the readings, the settings
+  the app can name and what each changeable setting can be set to, the
+  shooting mode, your notes, and the last three tips. It answers with a
+  short tip, the reason, and a suggested change of exposure compensation,
+  aperture, shutter speed, ISO or white balance when one would help.
+- **Checked before it's shown.** A tip that uses a number that isn't in
+  the readings, the settings or its own suggestion gets one more try. A
+  suggested value is shown only when it's on the camera's own list for
+  that setting; otherwise the tip stays and the change is left off, with
+  why.
+- **Shooting modes.** General, Landscape, Astro, Macro and Portrait change
+  what the coach watches: Astro ignores the black sky and watches star
+  size, Portrait and Macro have no horizon to level.
+- **Rate the tips.** Thumbs up or down on each tip. Each session (tips,
+  readings, a small thumbnail and your ratings) is saved on this Mac;
+  **Show Sessions in Finder** opens the folder.
+- **Apply, and exposure controls.** A tip that suggests a change has an
+  **Apply** button: press it and the app sends that one value to the
+  camera, after checking it's still on the camera's list and the camera's
+  mode lets it change. Under the picture, menus for exposure
+  compensation, aperture, shutter speed, ISO and white balance list the
+  values the camera allows; picking one sends it to the camera, so you
+  can follow a tip your own way. A setting the camera's mode controls (the
+  aperture in Tv, for example) shows but can't be picked. White balance
+  offers the named presets (Auto, Daylight, Fluorescent, Tungsten, Flash)
+  the camera lists. While live view runs, the settings are read again
+  every 3 seconds, so a dial turned on the camera shows here.
+- **Focus and Take Picture.** Under the picture are PentaxUtility's focus
+  buttons: ◀◀◀, ◀◀ and ◀ move focus nearer by 5, 2 and 1 steps, ▶, ▶▶
+  and ▶▶▶ farther, **AF** autofocuses, and **Reverse** swaps near and far
+  for a lens that turns the other way. The camera moves the lens only in
+  live view, with the camera and lens set to AF. **Take Picture** takes
+  one photo (autofocusing first while **AF first** is on; turn it off to
+  keep focus where the buttons put it) and saves it to `Pictures/PentaxAI`
+  on your Mac, with the camera's own copy left on its card. **Show in
+  Finder** opens the last one. Live view comes back by itself a moment
+  after the shot.
+- **Its own log.** PentaxAI's session log now goes to
+  `~/Library/Logs/PentaxAI`, named `PentaxAI-…`, instead of PentaxUtility's
+  folder (Camera > Show Log Files opens it).
+- **Only on your press.** Nothing on the camera changes unless you press
+  Apply, pick a value or press a focus button, and the shutter fires only
+  when you press Take Picture. Tips never take a photo for you.
+
 ## What's in 0.4.1
 
 - **Settings Check.** A new screen for the moment before you shoot. Pick
@@ -144,17 +204,22 @@ You need the Xcode Command Line Tools (or full Xcode). If `swift --version`
 doesn't print a version, install them with `xcode-select --install`. Xcode
 itself is never needed.
 
-1. Bring PentaxUtility up to date and add the engine change PentaxAI 0.4
-   and later need (reading camera settings), which isn't in PentaxUtility's
-   `main` yet:
+1. Bring PentaxUtility up to date and add the engine changes PentaxAI
+   needs, which aren't in PentaxUtility's `main` yet: reading camera
+   settings (0.4 and later), and live view frames, the white balance
+   write, focus moves, taking a photo and PentaxAI's own log (0.5 and
+   later):
    ```sh
    cd ~/Code/PentaxUtility
    git switch main && git pull
    git switch -c engine-camera-settings
    git am ../PentaxAI/engine-patches/0003-Engine-read-camera-settings-for-other-apps.patch
+   git am ../PentaxAI/engine-patches/0004-Engine-live-view-frames-and-white-balance-for-other-.patch
+   git am ../PentaxAI/engine-patches/0005-Engine-photos-autofocus-and-focus-moves-for-other-ap.patch
+   git am ../PentaxAI/engine-patches/0006-Engine-name-the-session-log-after-the-app-it-runs-in.patch
    swift run RunTests
    ```
-   The tests end with `All 146 tests passed`.
+   The tests end with `All 147 tests passed`.
 2. Build the app and run PentaxAI's tests (no camera, network or AI server
    needed for the tests):
    ```sh
@@ -162,7 +227,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 90 tests passed`. The app lands in
+   The tests end with `All 113 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
@@ -192,7 +257,7 @@ placeholders.
 What goes to the AI server: the test's numbers, the camera's model name (or
 the nickname you gave the body in PentaxUtility) and the lens name the photo
 gives. Never a serial number, a file name, a note from the health log or a
-photo. By default the app only talks to addresses on your
+photo you took. By default the app only talks to addresses on your
 own network; a public address needs the **Allow a public address** switch.
 
 To catch mistakes before they're committed, run `scripts/install-hooks.sh`
@@ -211,7 +276,13 @@ matched (and a picture of up to two of
 those pages, when a page is mostly a diagram or shows button icons). For a
 Settings Check, it gets the camera model, the settings the app can name and
 what you typed about the shot; each change's manual lookup is a manual
-question like any other. The downloader only fetches https links on
+question like any other. For a Live View Coach tip, it gets the live view
+frame (720 × 480, re-encoded so it carries no metadata), the readings, the
+camera model, the settings the app can name with the values each changeable
+one allows, the shooting mode, your notes for the coach and the last three
+tips. The coach's sessions, with their thumbnails and ratings, stay in the
+app's support folder on this Mac, and the photos you take with Take Picture
+stay in `Pictures/PentaxAI`; neither is sent anywhere. The downloader only fetches https links on
 Ricoh's sites.
 
 ## How it's laid out
@@ -227,13 +298,17 @@ Ricoh's sites.
 - `Sources/Reports`: each report's verdict, prompt, charts, and the check that
   the model only used numbers it was given. It reads the runs PentaxUtility
   saves; it never writes them.
+- `Sources/Coach`: the live view coach without the window: the readings from
+  a frame's pixels, the warnings, the prompt and the checks on each tip,
+  when to ask, the settings a tip may suggest, and the saved sessions.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
-  report screens, Manual Helper, Settings Check and Manuals screens.
+  report screens, Manual Helper, Settings Check, Live View Coach (with the
+  horizon from Vision) and Manuals screens.
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, the privacy check, and
   `generate-lens-list.py`, which makes the lens list from ExifTool's.
-- `engine-patches`: the PentaxUtility change this needs, until it's merged
-  there. The earlier patches are now part of PentaxUtility's `main`.
+- `engine-patches`: the PentaxUtility changes this needs, until they're
+  merged there. The earlier patches are now part of PentaxUtility's `main`.
 
 ## Licence
 

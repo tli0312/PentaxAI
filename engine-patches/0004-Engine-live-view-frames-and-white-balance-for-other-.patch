@@ -1,0 +1,280 @@
+From e27d26292fa5c185e836bf3c1523c9cd32c0c7fe Mon Sep 17 00:00:00 2001
+From: Tong Li <4845462+tli0312@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 05:48:45 +0000
+Subject: [PATCH] Engine: live view frames and white balance for other apps
+ (CameraLink)
+
+CameraLink passes each live view frame to onLiveViewFrame and gains
+setLiveView(_:), so an app on the engine can show live view without
+PentaxUtility's CameraSession. TetherCommand.writeProperty writes a
+property that isn't an exposure control after checking the camera marks
+it writable and lists the value, then reads it back.
+CameraLink.writeProperty passes on white balance (0x5005) only.
+CameraLink now merges .properties answers, so a write's one reading
+doesn't drop the others. PentaxAI's live view coach uses these.
+
+New test: EngineTests.testWhiteBalanceIsWrittenOnlyWhenTheCameraListsIt.
+---
+ Sources/PTPKit/TetherEngine.swift        | 46 ++++++++++++++++++++++++
+ Sources/ToolKit/CameraLink.swift         | 42 ++++++++++++++++++++--
+ Tests/PTPKitTests/FakePentaxCamera.swift | 12 ++++++-
+ Tests/PTPKitTests/PTPKitTests.swift      | 25 +++++++++++++
+ Tests/Support/main.swift                 |  1 +
+ docs/PROTOCOL.md                         |  4 ++-
+ 6 files changed, 126 insertions(+), 4 deletions(-)
+
+diff --git a/Sources/PTPKit/TetherEngine.swift b/Sources/PTPKit/TetherEngine.swift
+index 8968cf6..dff7559 100644
+--- a/Sources/PTPKit/TetherEngine.swift
++++ b/Sources/PTPKit/TetherEngine.swift
+@@ -14,6 +14,11 @@ public enum TetherCommand: Sendable {
+     /// balance (0x5005) or focus mode (0x500A), and answers with one
+     /// `.properties` event. Read-only: nothing is changed on the camera.
+     case readProperties([UInt16])
++    /// Writes one property that isn't an exposure control, such as white
++    /// balance (0x5005), after checking the camera says it is writable and
++    /// lists the value. Answers with a `.properties` event holding the value
++    /// read back, or a `.problem`.
++    case writeProperty(code: UInt16, value: Int64)
+     /// PC live view through 0xD035 and 0x9006.
+     case liveView(Bool)
+     /// Takes a photo for one of the tools and saves it to that tool's folder
+@@ -435,6 +440,7 @@ public actor TetherEngine {
+         case .setProperty(let code, let value): await setProperty(code: code, value: value)
+         case .refreshControls: await refreshControls()
+         case .readProperties(let codes): await readProperties(codes)
++        case .writeProperty(let code, let value): await writeProperty(code: code, value: value)
+         case .liveView(let on): await setLiveView(on)
+         case .discardStuckPhoto: await discardStuckPhoto()
+         case .diagnostics(let environment): await runDiagnostics(environment: environment)
+@@ -755,6 +761,46 @@ public actor TetherEngine {
+         emit(.properties(out))
+     }
+ 
++    /// Writes a property after checking its descriptor: it must be writable
++    /// and, when the camera lists values, list this one. Reads it back after
++    /// the same pause as an exposure change.
++    private func writeProperty(code: UInt16, value: Int64) async {
++        let name = String(format: "property 0x%04X", code)
++        guard requireVendorMode("Changing settings") else { return }
++        guard !unsupportedProps.contains(code) else {
++            emit(.problem("The camera doesn't have \(name)."))
++            return
++        }
++        do {
++            let desc = try await camera.propDesc(code)
++            guard desc.writable else {
++                emit(.problem("The camera doesn't allow changing \(name)."))
++                return
++            }
++            let allowed = desc.allowedValues
++            guard allowed.isEmpty || allowed.contains(value) else {
++                emit(.problem("The camera doesn't list \(value) for \(name)."))
++                return
++            }
++            log("Setting \(name) to \(value) (was \(desc.current))")
++            let result = try await camera.setProp(code, bytes: desc.dataType.encode(value))
++            if !result.isOK {
++                emit(.problem("The camera refused the change to \(name) (\(PTPCode.responseName(result.code)))."))
++            }
++            await sleep(0.35)
++            let after = try await camera.propDesc(code)
++            if after.current != value { log("after setting \(name) to \(value), the camera reports \(after.current)") }
++            emit(.properties([PropertyReading(code: code, current: after.current, allowed: after.allowedValues,
++                                              writable: after.writable)]))
++        } catch PTPError.response(let code2, _) {
++            log("\(name) not available (" + PTPCode.responseName(code2) + "); won't ask again this session")
++            unsupportedProps.insert(code)
++            emit(.problem("The camera doesn't have \(name)."))
++        } catch {
++            emit(.problem("Changing \(name) failed: \(error)"))
++        }
++    }
++
+     private func setProperty(code: UInt16, value: Int64) async {
+         guard requireVendorMode("Changing settings") else { return }
+         guard let control = controls.first(where: { $0.code == code }) else {
+diff --git a/Sources/ToolKit/CameraLink.swift b/Sources/ToolKit/CameraLink.swift
+index 410c4e4..9b60aa2 100644
+--- a/Sources/ToolKit/CameraLink.swift
++++ b/Sources/ToolKit/CameraLink.swift
+@@ -43,6 +43,9 @@ public final class CameraLink: ObservableObject {
+ 
+     /// Called for every side shot the camera sends back.
+     public var onSideShot: ((SideShot, URL) -> Void)?
++    /// Called with each live view frame (a JPEG, about 720 × 480) while
++    /// live view runs. Frames are not kept.
++    public var onLiveViewFrame: ((Data) -> Void)?
+     /// Called once a body is connected.
+     public var onConnected: ((CameraSummary) -> Void)?
+     /// Every log line, for the app's log view. Lines also go to `log`.
+@@ -183,7 +186,8 @@ public final class CameraLink: ObservableObject {
+         case .conditions(let c):
+             conditions = c
+         case .properties(let list):
+-            properties = Dictionary(list.map { ($0.code, $0) }, uniquingKeysWith: { _, last in last })
++            // A write answers with the one property it changed, so keep the rest.
++            for reading in list { properties[reading.code] = reading }
+             settingsReadAt = Date()
+         case .capture(let state):
+             captureState = state
+@@ -206,7 +210,9 @@ public final class CameraLink: ObservableObject {
+             engine = nil
+         case .shotMissed(let kind):
+             if let kind { showProblem("\(kind.what) didn't come from the camera. Check the camera, its exposure and the memory card.") }
+-        case .photoSaved, .cameraInfo, .clock, .liveViewFrame, .stuckPhoto, .diagnosticsReport:
++        case .liveViewFrame(let data):
++            onLiveViewFrame?(data)
++        case .photoSaved, .cameraInfo, .clock, .stuckPhoto, .diagnosticsReport:
+             break
+         }
+     }
+@@ -225,6 +231,38 @@ public final class CameraLink: ObservableObject {
+         Task { await engine?.enqueue(.setProperty(code: control.code, value: value)) }
+     }
+ 
++    /// Properties other than the exposure controls that `writeProperty` may
++    /// change: white balance (0x5005) only.
++    public static let writableProperties: Set<UInt16> = [0x5005]
++
++    /// Changes one of `writableProperties`, such as white balance. The engine
++    /// checks the camera lists the value first and reads it back after;
++    /// `properties` then holds what the camera reports. Returns false when
++    /// the camera isn't in Pentax control mode or the property isn't one of
++    /// `writableProperties`.
++    @discardableResult
++    public func writeProperty(_ code: UInt16, value: Int64) -> Bool {
++        guard Self.writableProperties.contains(code) else {
++            record(String(format: "Refused to write property 0x%04X: not one CameraLink writes", code))
++            return false
++        }
++        guard isTethered, let engine else { return false }
++        record(String(format: "Setting property 0x%04X to %lld", code, value))
++        Task { await engine.enqueue(.writeProperty(code: code, value: value)) }
++        return true
++    }
++
++    /// Starts or stops live view. Frames then arrive through
++    /// `onLiveViewFrame`, and `liveViewActive` follows the camera. Returns
++    /// false when the camera isn't in Pentax control mode.
++    @discardableResult
++    public func setLiveView(_ on: Bool) -> Bool {
++        guard isTethered, let engine else { return false }
++        record(on ? "Starting live view" : "Stopping live view")
++        Task { await engine.enqueue(.liveView(on)) }
++        return true
++    }
++
+     /// Reads the camera's settings again without changing any: the exposure
+     /// controls, then the given properties (such as 0x5005 white balance).
+     /// `settingsReadAt` moves on when the camera has answered. Returns false
+diff --git a/Tests/PTPKitTests/FakePentaxCamera.swift b/Tests/PTPKitTests/FakePentaxCamera.swift
+index 26d5c0e..e2ef479 100644
+--- a/Tests/PTPKitTests/FakePentaxCamera.swift
++++ b/Tests/PTPKitTests/FakePentaxCamera.swift
+@@ -22,6 +22,8 @@ final class FakePentaxCamera: PTPTransport, @unchecked Sendable {
+     var falseStarts = 0
+     var offset = 0
+     var aperture: Int64 = 800
++    /// White balance (0x5005): 2 is the standard's Automatic.
++    var whiteBalance: Int64 = 2
+     var changeable: UInt32 = 0x0F
+     /// The camera's clock text; nil for a body without DateTime over USB.
+     var clockText: String? = "20240101T120000"
+@@ -139,6 +141,10 @@ final class FakePentaxCamera: PTPTransport, @unchecked Sendable {
+             if op.params[0] == 0x5007, let d = dataOut, d.count == 2 {
+                 aperture = Int64(UInt16(d[0]) | UInt16(d[1]) << 8)
+             }
++            if op.params[0] == 0x5005, let d = dataOut, d.count == 2 {
++                whiteBalance = Int64(UInt16(d[0]) | UInt16(d[1]) << 8)
++            }
++            if op.params[0] == 0x500A { return PTPResult(code: 0x200F) } // AccessDenied: read-only
+             if op.params[0] == 0x5011 {
+                 guard clockText != nil, let d = dataOut else { return PTPResult(code: 0x200A) }
+                 var r = ByteReader(d)
+@@ -224,7 +230,7 @@ final class FakePentaxCamera: PTPTransport, @unchecked Sendable {
+             w.ptpString(""); w.ptpString(clockText); w.u8(0)
+         case 0x5005:
+             // White balance: uint16, writable, Automatic (2) of the standard values.
+-            w.u16(0x5005); w.u16(0x0004); w.u8(1); w.u16(2); w.u16(2); w.u8(2)
++            w.u16(0x5005); w.u16(0x0004); w.u8(1); w.u16(2); w.u16(UInt16(whiteBalance)); w.u8(2)
+             let values: [UInt16] = [2, 4, 5, 6, 7, 0x8001]
+             w.u16(UInt16(values.count)); values.forEach { w.u16($0) }
+         case 0x500A:
+@@ -347,6 +353,10 @@ final class EventBox: @unchecked Sendable {
+         return all.count >= count ? all[count - 1] : nil
+     }
+ 
++    var problems: [String] {
++        lock.sync { events.compactMap { (e: TetherEvent) -> String? in if case .problem(let m) = e { return m }; return nil } }
++    }
++
+     func first<T>(_ pick: (TetherEvent) -> T?) -> T? {
+         lock.sync {
+             for e in events { if let value = pick(e) { return value } }
+diff --git a/Tests/PTPKitTests/PTPKitTests.swift b/Tests/PTPKitTests/PTPKitTests.swift
+index fe81c6f..9d425f4 100644
+--- a/Tests/PTPKitTests/PTPKitTests.swift
++++ b/Tests/PTPKitTests/PTPKitTests.swift
+@@ -329,6 +329,31 @@ final class EngineTests: XCTestCase {
+         await task.value
+     }
+ 
++    func testWhiteBalanceIsWrittenOnlyWhenTheCameraListsIt() async throws {
++        let cam = FakePentaxCamera()
++        let events = EventBox()
++        let engine = makeEngine(cam, writer: MemoryWriter(), events: events)
++        let task = Task { await engine.run() }
++        await waitFor { events.connected != nil }
++
++        // Daylight (4) is listed: written as a uint16, then read back.
++        await engine.enqueue(.writeProperty(code: 0x5005, value: 4))
++        await waitFor { events.properties(count: 1) != nil }
++        XCTAssertEqual(cam.lock.sync { cam.whiteBalance }, 4)
++        let written: [UInt8]? = cam.lock.sync { cam.dataOutLog.last?.1 }
++        XCTAssertEqual(written, [0x04, 0x00])
++        XCTAssertEqual(events.properties(count: 1)?.first?.current, 4)
++
++        // 9 isn't listed, and focus mode (0x500A) is read-only: nothing is sent.
++        await engine.enqueue(.writeProperty(code: 0x5005, value: 9))
++        await engine.enqueue(.writeProperty(code: 0x500A, value: 1))
++        await waitFor { events.problems.count >= 2 }
++        XCTAssertEqual(cam.lock.sync { cam.dataOutLog.count }, 1)
++        XCTAssertEqual(cam.lock.sync { cam.whiteBalance }, 4)
++        await engine.stop()
++        await task.value
++    }
++
+     func testUnknownModelFallsBackToBasicMode() async throws {
+         let cam = FakePentaxCamera()
+         cam.model = "PENTAX K-5"
+diff --git a/Tests/Support/main.swift b/Tests/Support/main.swift
+index aa51f54..22229a9 100644
+--- a/Tests/Support/main.swift
++++ b/Tests/Support/main.swift
+@@ -24,6 +24,7 @@ await runTest("EngineTests.testConnectCaptureDownloadAndQuit") { try await Engin
+ await runTest("EngineTests.testDownloadFollowsTheCameraStartingTheFileOver") { try await EngineTests().testDownloadFollowsTheCameraStartingTheFileOver() }
+ await runTest("EngineTests.testControlsAndSetting") { try await EngineTests().testControlsAndSetting() }
+ await runTest("EngineTests.testPropertiesAreReadAndMissingOnesAreSkipped") { try await EngineTests().testPropertiesAreReadAndMissingOnesAreSkipped() }
++await runTest("EngineTests.testWhiteBalanceIsWrittenOnlyWhenTheCameraListsIt") { try await EngineTests().testWhiteBalanceIsWrittenOnlyWhenTheCameraListsIt() }
+ await runTest("EngineTests.testUnknownModelFallsBackToBasicMode") { try await EngineTests().testUnknownModelFallsBackToBasicMode() }
+ await runTest("CameraInfoDatasetTests.testStorageInfo") { try CameraInfoDatasetTests().testStorageInfo() }
+ await runTest("CameraInfoDatasetTests.testPlaceholderStorage") { try CameraInfoDatasetTests().testPlaceholderStorage() }
+diff --git a/docs/PROTOCOL.md b/docs/PROTOCOL.md
+index ee6ac2d..4a197c2 100644
+--- a/docs/PROTOCOL.md
++++ b/docs/PROTOCOL.md
+@@ -105,7 +105,9 @@ Read with 0x1014 GetDevicePropDesc (even when DeviceInfo doesn't list the proper
+ | ISO | 0xD01E, else 0x500F | UINT32 / UINT16 | Format tested: 0 is Auto ISO, listed first on all three bodies. Writing not tried |
+ | Exposure compensation | 0x5010 | INT16, 1/1000 EV | Unit tested: the K-1 lists -5000 to +5000 in steps of 300 and 400 (1/3 EV) and reported -300 when the camera was at -0.3 EV. Writing not tried |
+ 
+-Other settings can be read, never written, with the engine's `readProperties` command (0x1014 for each code, in one queue step). Apps on the engine use it to show the camera's current settings; PentaxAI's Manual Helper asks for 0x5005 (WhiteBalance), 0x500A (FocusMode), 0x500B (ExposureMeteringMode) and 0x500E (ExposureProgramMode). Their values follow the PTP standard where the camera uses standard values (white balance 2 is Automatic, 4 Daylight; focus mode 1 is Manual, 2 Automatic), and values from 0x8000 up are Pentax's own and not decoded. Whether the K-1, KP and K-3 Mark III answer each of these is *not yet tried*; a code the camera refuses is not asked for again that session. `CameraLink` also keeps the latest status block (`conditions`) for such apps.
++Other settings can be read with the engine's `readProperties` command (0x1014 for each code, in one queue step). Apps on the engine use it to show the camera's current settings; PentaxAI's Manual Helper asks for 0x5005 (WhiteBalance), 0x500A (FocusMode), 0x500B (ExposureMeteringMode) and 0x500E (ExposureProgramMode). Their values follow the PTP standard where the camera uses standard values (white balance 2 is Automatic, 4 Daylight; focus mode 1 is Manual, 2 Automatic), and values from 0x8000 up are Pentax's own and not decoded. Whether the K-1, KP and K-3 Mark III answer each of these is *not yet tried*; a code the camera refuses is not asked for again that session. `CameraLink` also keeps the latest status block (`conditions`) for such apps.
++
++White balance (0x5005) is the one such property that can also be written, with `writeProperty` (0x1016 SetDevicePropValue, encoded in the descriptor's own data type). The engine first reads the descriptor and refuses when the camera marks it read-only or doesn't list the value, then reads it back after 0.35 s. `CameraLink.writeProperty` only passes 0x5005 on; PentaxAI's live view coach uses it for its Apply button, which you press for each change. Writing 0x5005 on the K-1, KP and K-3 Mark III is *not yet tried*.
+ 
+ The descriptor's "current value" can lag, and the K-1 Mark II sometimes accepted a change and ignored it. PentaxTether reads the setting back 0.35 s after a change and logs any difference. Sending data to the camera (a write) is the one direction where ImageCaptureCore's pass-through has been reported to time out on some cameras, so watch for that in the log.
+ 
+-- 
+2.43.0
+
