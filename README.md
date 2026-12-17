@@ -41,9 +41,19 @@ server is off.
 - **Rate the tips.** Thumbs up or down on each tip. Each session (tips,
   readings, a small thumbnail and your ratings) is saved on this Mac;
   **Show Sessions in Finder** opens the folder.
-- **Nothing on the camera changes yet.** In this first part of 0.5 a tip
-  only suggests. The **Apply** button, which sets the one suggested value
-  when you press it, comes next. The coach never fires the shutter.
+- **Apply, and exposure controls.** A tip that suggests a change has an
+  **Apply** button: press it and the app sends that one value to the
+  camera, after checking it's still on the camera's list and the camera's
+  mode lets it change. Under the picture, menus for exposure
+  compensation, aperture, shutter speed, ISO and white balance list the
+  values the camera allows; picking one sends it to the camera, so you
+  can follow a tip your own way. A setting the camera's mode controls (the
+  aperture in Tv, for example) shows but can't be picked. White balance
+  offers the named presets (Auto, Daylight, Fluorescent, Tungsten, Flash)
+  the camera lists. While live view runs, the settings are read again
+  every 3 seconds, so a dial turned on the camera shows here.
+- **Only on your press.** Nothing on the camera changes unless you press
+  Apply or pick a value. The coach never fires the shutter.
 
 ## What's in 0.4.1
 
@@ -200,7 +210,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 111 tests passed`. The app lands in
+   The tests end with `All 112 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose

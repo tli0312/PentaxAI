@@ -207,6 +207,25 @@ final class CoachChangeTests: XCTestCase {
         XCTAssertEqual(resolve("Focus", "AF"), .failure(.unknownSetting("Focus")))
         XCTAssertEqual(CoachControl.whiteBalance(current: 0x8010, allowed: [0x8010, 0x8011], writable: true), nil)
     }
+
+    func testApplyChecksTheCameraAsItIsNow() throws {
+        let change = try CoachChanges.resolve(setting: "Shutter speed", value: "1/125", controls: coachControls()).get()
+        XCTAssertNil(CoachChanges.problem(applying: change, controls: coachControls()))
+        // The dial was turned since the tip: the camera already has the value.
+        var turned = coachControls()
+        turned[2].current = 2
+        XCTAssertEqual(CoachChanges.problem(applying: change, controls: turned), .sameAsNow(setting: "Shutter speed"))
+        // The mode changed and shutter speed is now the camera's to set.
+        var locked = coachControls()
+        locked[2].changeable = false
+        XCTAssertEqual(CoachChanges.problem(applying: change, controls: locked), .notChangeable(setting: "Shutter speed"))
+        // The camera's list changed and no longer has the value.
+        var shorter = coachControls()
+        shorter[2].options.removeAll { $0.value == 2 }
+        XCTAssertEqual(CoachChanges.problem(applying: change, controls: shorter), .notOnList(setting: "Shutter speed", value: "1/125"))
+        XCTAssertEqual(CoachChanges.problem(applying: change, controls: []), .notListed(setting: "Shutter speed"))
+        XCTAssertEqual(CoachChangeProblem.sameAsNow(setting: "ISO").description, "ISO is already set that way")
+    }
 }
 
 // MARK: Prompt and tips

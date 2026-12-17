@@ -168,15 +168,20 @@ public enum CoachChangeProblem: Error, Equatable, CustomStringConvertible {
     case notListed(setting: String)
     case notOnList(setting: String, value: String)
     case sameAsNow(setting: String)
+    case notChangeable(setting: String)
 
     public var description: String {
         switch self {
         case .unknownSetting(let name): return "\"\(name)\" isn't a setting the coach can change"
-        case .notListed(let setting): return "the camera didn't list its \(setting.lowercased()) values"
-        case .notOnList(let setting, let value): return "\(value) isn't on the camera's list for \(setting.lowercased())"
-        case .sameAsNow(let setting): return "\(setting.lowercased()) is already set that way"
+        case .notListed(let setting): return "the camera didn't list its \(Self.lower(setting)) values"
+        case .notOnList(let setting, let value): return "\(value) isn't on the camera's list for \(Self.lower(setting))"
+        case .sameAsNow(let setting): return "\(Self.lower(setting)) is already set that way"
+        case .notChangeable(let setting): return "the camera's current mode doesn't let \(Self.lower(setting)) change from the Mac"
         }
     }
+
+    /// "shutter speed", but "ISO".
+    static func lower(_ setting: String) -> String { setting == "ISO" ? setting : setting.lowercased() }
 }
 
 public enum CoachChanges {
@@ -188,5 +193,18 @@ public enum CoachChanges {
         guard option.value != control.current else { return .failure(.sameAsNow(setting: key.name)) }
         return .success(CoachChange(key: key, code: control.code, option: option, from: control.currentLabel,
                                     changeable: control.changeable))
+    }
+
+    /// Whether Apply can send a tip's change now, against the settings as
+    /// the camera reports them now (they may have changed since the tip):
+    /// nil when it can, or why not.
+    public static func problem(applying change: CoachChange, controls: [CoachControl]) -> CoachChangeProblem? {
+        guard let control = controls.first(where: { $0.key == change.key }) else { return .notListed(setting: change.key.name) }
+        guard control.options.contains(where: { $0.value == change.option.value }) else {
+            return .notOnList(setting: change.key.name, value: change.option.label)
+        }
+        guard control.current != change.option.value else { return .sameAsNow(setting: change.key.name) }
+        guard control.changeable else { return .notChangeable(setting: change.key.name) }
+        return nil
     }
 }

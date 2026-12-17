@@ -105,6 +105,7 @@ await runTest("CoachWarningTests.testWarningsFollowTheShootingMode") { CoachWarn
 await runTest("CoachWarningTests.testTextIsWrittenTheSameWayOnScreenAndInThePrompt") { CoachWarningTests().testTextIsWrittenTheSameWayOnScreenAndInThePrompt() }
 await runTest("CoachChangeTests.testChangesAreFoundOnTheCamerasOwnList") { try CoachChangeTests().testChangesAreFoundOnTheCamerasOwnList() }
 await runTest("CoachChangeTests.testAChangeTheCameraDoesNotListIsRefused") { CoachChangeTests().testAChangeTheCameraDoesNotListIsRefused() }
+await runTest("CoachChangeTests.testApplyChecksTheCameraAsItIsNow") { try CoachChangeTests().testApplyChecksTheCameraAsItIsNow() }
 await runTest("CoachTipTests.testThePromptCarriesReadingsAndRangesButNoCodes") { CoachTipTests().testThePromptCarriesReadingsAndRangesButNoCodes() }
 await runTest("CoachTipTests.testRepliesAreReadWithWordsAroundThem") { try CoachTipTests().testRepliesAreReadWithWordsAroundThem() }
 await runTest("CoachTipTests.testAGoodTipComesWithItsChange") { await CoachTipTests().testAGoodTipComesWithItsChange() }
@@ -119,5 +120,5 @@ await runTest("CoachSchedulerTests.testWhatCountsAsAChange") { CoachSchedulerTes
 await runTest("CoachSchedulerTests.testSessionsAreSavedWithTheirRatings") { try CoachSchedulerTests().testSessionsAreSavedWithTheirRatings() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 111 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 112 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

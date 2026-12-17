@@ -12,7 +12,8 @@ import Vision
 /// The live view coach: shows live view, works out the readings a few times
 /// a second, and asks the quick model for one tip when you press Coach or,
 /// with auto tips on, when the view has been steady and something changed.
-/// Tips never change the camera.
+/// The camera's settings change only when you press Apply on a tip or pick
+/// a value in the exposure controls under live view.
 @MainActor
 final class CoachModel: ObservableObject {
     enum TipState: Equatable {
@@ -30,6 +31,8 @@ final class CoachModel: ObservableObject {
     /// Said when a tip was dropped because the view moved while it was on its way.
     @Published private(set) var note: String?
     @Published private(set) var session: CoachSession?
+    /// What the last Apply or control change did, such as "Shutter speed set to 1/50".
+    @Published private(set) var cameraNote: String?
 
     @Published var mode: ShootingMode {
         didSet { UserDefaults.standard.set(mode.rawValue, forKey: Keys.mode) }
@@ -60,6 +63,10 @@ final class CoachModel: ObservableObject {
     private var frameTimes: [Date] = []
     private var request: Task<Void, Never>?
     private var requestID = UUID()
+    private var lastSettingsRead = Date.distantPast
+    /// While live view runs, the settings are read again this often, so a
+    /// dial turned on the camera shows in the controls and the next tip.
+    static let settingsRefresh: TimeInterval = 3
     /// Readings are worked out at most this often; frames come about 15 times a second.
     static let analysisGap: TimeInterval = 0.25
     /// How long a tip waits for the camera to answer a settings read.
@@ -139,6 +146,10 @@ final class CoachModel: ObservableObject {
         signature = sig
         warnings = CoachWarnings.make(r, mode: mode)
         let now = Date()
+        if !isAsking, now.timeIntervalSince(lastSettingsRead) >= Self.settingsRefresh {
+            lastSettingsRead = now
+            link.readSettings(properties: [CameraSnapshot.whiteBalanceCode])
+        }
         scheduler.observe(r, at: now)
         if case .asking(_, let auto) = tipState, auto, !scheduler.isSteady(r) {
             // The view moved: the tip on its way would be about another scene.
@@ -256,6 +267,66 @@ final class CoachModel: ObservableObject {
             + "|" + (link.properties[CameraSnapshot.whiteBalanceCode].map { String($0.current) } ?? "")
     }
 
+    // MARK: Changing the camera
+
+    /// The settings shown under live view, with the camera's own lists.
+    var controls: [CoachControl] { Self.controls(of: link) }
+
+    /// Sets one exposure setting or white balance to a value from the
+    /// camera's own list. Only called from your press: a picked value in the
+    /// controls, or Apply on a tip.
+    @discardableResult
+    func set(_ key: CoachControl.Key, to value: Int64) -> Bool {
+        guard link.isTethered else {
+            cameraNote = "The camera isn't in Pentax control mode, so nothing was changed."
+            return false
+        }
+        guard let control = controls.first(where: { $0.key == key }),
+              let option = control.options.first(where: { $0.value == value }) else {
+            cameraNote = "\(key.name) can't be set to that: it isn't on the camera's list."
+            return false
+        }
+        guard control.changeable else {
+            cameraNote = "The camera's current mode doesn't let \(key.lowerName) change from the Mac."
+            return false
+        }
+        guard value != control.current else { return true }
+        if key == .whiteBalance {
+            guard link.writeProperty(control.code, value: value) else { return false }
+        } else {
+            guard let exposure = link.controls.first(where: { $0.code == control.code }) else { return false }
+            link.set(exposure, to: value)
+        }
+        let label = key == .exposureComp ? option.label.replacingOccurrences(of: "-", with: "−") + " EV" : option.label
+        cameraNote = "Sent \(key.lowerName) \(label) to the camera. The control shows what the camera reports back."
+        return true
+    }
+
+    /// Apply on a tip: sets its one suggested value, if it is still on the
+    /// camera's list, and notes it in the session.
+    func apply(_ tip: CoachTip) {
+        guard let change = tip.change else { return }
+        if let problem = CoachChanges.problem(applying: change, controls: controls) {
+            cameraNote = "Nothing was changed: \(problem.description)."
+            return
+        }
+        guard set(change.key, to: change.option.value) else { return }
+        guard var s = session, let i = s.entries.firstIndex(where: { $0.id == tip.id }) else { return }
+        s.entries[i].appliedAt = Date()
+        session = s
+        saveSession()
+    }
+
+    func applied(_ tipID: UUID) -> Bool {
+        session?.entries.first { $0.id == tipID }?.appliedAt != nil
+    }
+
+    /// Whether Apply can set this tip's change now.
+    func canApply(_ tip: CoachTip) -> Bool {
+        guard let change = tip.change, link.isTethered else { return false }
+        return CoachChanges.problem(applying: change, controls: controls) == nil
+    }
+
     // MARK: History and ratings
 
     private func record(_ tip: CoachTip, readings: LiveReadings, settings: [String], thumbnail: Data?) {
@@ -289,6 +360,11 @@ final class CoachModel: ObservableObject {
         try? FileManager.default.createDirectory(at: history.folder, withIntermediateDirectories: true)
         NSWorkspace.shared.activateFileViewerSelecting([history.folder])
     }
+}
+
+extension CoachControl.Key {
+    /// "shutter speed", but "ISO", for the middle of a sentence.
+    var lowerName: String { self == .iso ? name : name.lowercased() }
 }
 
 /// Carries a CGImage, which is never changed after it is made, into a background task.

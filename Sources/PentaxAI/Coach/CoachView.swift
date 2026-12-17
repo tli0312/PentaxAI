@@ -3,8 +3,9 @@ import SwiftUI
 import ToolKit
 
 /// Live view from the camera with the readings worked out on the Mac and one
-/// tip at a time from the quick model. In this version a tip only suggests a
-/// change in words: nothing on the camera is changed.
+/// tip at a time from the quick model. The exposure controls under live view
+/// and a tip's Apply button change the camera's settings, and only when you
+/// use them. The shutter is never fired.
 struct CoachView: View {
     @ObservedObject var model: CoachModel
     @ObservedObject var link: CameraLink
@@ -18,6 +19,9 @@ struct CoachView: View {
             HStack(alignment: .top, spacing: 0) {
                 VStack(spacing: 0) {
                     liveView
+                    exposureBar
+                        .padding(.horizontal, 14)
+                        .padding(.top, 10)
                     tipStrip
                         .padding(14)
                 }
@@ -47,7 +51,7 @@ struct CoachView: View {
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            Text("Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. Tips only suggest; nothing on the camera is changed.")
+            Text("Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. The camera's settings change only when you press Apply on a tip or pick a value under the picture.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
@@ -129,6 +133,57 @@ struct CoachView: View {
         }
     }
 
+    // MARK: Exposure controls
+
+    /// The camera's exposure settings and white balance, each a menu of the
+    /// values the camera lists. Picking a value sends it to the camera.
+    @ViewBuilder
+    private var exposureBar: some View {
+        let controls = model.controls
+        VStack(alignment: .leading, spacing: 6) {
+            if controls.isEmpty {
+                Text(link.isTethered ? "Reading the camera's settings…" : "The exposure controls show once the camera is in Pentax control mode.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .bottom, spacing: 12) {
+                    ForEach(CoachControl.Key.allCases, id: \.self) { key in
+                        if let control = controls.first(where: { $0.key == key }) {
+                            controlPicker(control)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            if let note = model.cameraNote {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func controlPicker(_ control: CoachControl) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(control.key == .exposureComp ? "EV" : control.key.name)
+                .font(.caption).foregroundStyle(.secondary)
+            if control.options.count > 1 {
+                Picker("", selection: Binding(get: { control.current }, set: { _ = model.set(control.key, to: $0) })) {
+                    if !control.options.contains(where: { $0.value == control.current }) {
+                        Text(control.currentLabel).tag(control.current)
+                    }
+                    ForEach(control.options, id: \.value) { option in
+                        Text(option.label).tag(option.value)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: control.key == .whiteBalance ? 120 : 96)
+                .disabled(!control.changeable)
+                .help(control.changeable ? "Pick a value to send it to the camera."
+                      : "The camera's current mode sets this; turn the mode dial to change it from here.")
+            } else {
+                Text(control.currentLabel).frame(height: 22)
+            }
+        }
+    }
+
     // MARK: Tip
 
     @ViewBuilder
@@ -161,10 +216,18 @@ struct CoachView: View {
             Text(tip.tip).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             Text(tip.reason).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let change = tip.change {
-                Label("Suggested change: \(change.title) (now \(change.from))"
-                      + (change.changeable ? "" : ". The camera's mode doesn't let this be set from the Mac."),
-                      systemImage: "slider.horizontal.3")
-                    .font(.callout)
+                HStack(spacing: 10) {
+                    Label("Suggested change: \(change.title) (was \(change.from))", systemImage: "slider.horizontal.3")
+                        .font(.callout)
+                    if model.applied(tip.id) {
+                        Label("Applied", systemImage: "checkmark").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Button("Apply") { model.apply(tip) }
+                            .disabled(!model.canApply(tip))
+                            .help(model.canApply(tip) ? "Sends \(change.title) to the camera. Nothing else changes."
+                                  : "The camera already has this value, or its mode doesn't let this setting change from the Mac.")
+                    }
+                }
             }
             if let note = tip.changeNote {
                 Text(note).font(.caption).foregroundStyle(.secondary)
