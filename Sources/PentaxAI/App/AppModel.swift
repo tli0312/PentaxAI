@@ -61,10 +61,12 @@ final class AppModel: ObservableObject {
         status = AIStatusMonitor(settings: settings)
 
         // Photos the tools take are working files: they stay in this app's
-        // cache, apart from your own photos.
+        // cache. Photos you take with Take Picture in the live view coach are
+        // your own, so they go to Pictures/PentaxAI.
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("PentaxAI", isDirectory: true)
-        link = CameraLink(saveFolder: caches.appendingPathComponent("Photos", isDirectory: true),
+        let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
+        link = CameraLink(saveFolder: pictures.appendingPathComponent("PentaxAI", isDirectory: true),
                           sideShotFolder: caches.appendingPathComponent("Tool Photos", isDirectory: true))
         hotPixels = HotPixelReportModel(settings: settings)
         hotPixels.link = link
@@ -91,6 +93,10 @@ final class AppModel: ObservableObject {
         // the readings. Live view only runs while the coach has it on.
         link.onLiveViewFrame = { [weak self] data in
             self?.coach.receive(data)
+        }
+        // Photos from Take Picture: the coach shows the last one's name.
+        link.onPhotoSaved = { [weak self] url in
+            self?.coach.photoSaved(url)
         }
         // A camera without its manual in the folder gets a download offer;
         // nothing downloads until you press Download.

@@ -166,6 +166,13 @@ final class CoachWarningTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.hasPrefix("Stars found: 40, typical size 1.8 px") }, "\(lines)")
         XCTAssertFalse(CoachText.lines(readings(tilt: 3), mode: .portrait).contains { $0.hasPrefix("Horizon") })
     }
+
+    func testFocusMovesAreSaidInPlainWords() {
+        XCTAssertEqual(CoachText.focusMove(steps: -2), "Focus moved nearer 2 steps")
+        XCTAssertEqual(CoachText.focusMove(steps: 1), "Focus moved farther 1 step")
+        XCTAssertEqual(CoachText.focusMove(steps: 5), "Focus moved farther 5 steps")
+        XCTAssertEqual(CoachText.focusMove(steps: 0), "Focus didn't move")
+    }
 }
 
 // MARK: Changes

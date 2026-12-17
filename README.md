@@ -52,8 +52,19 @@ server is off.
   offers the named presets (Auto, Daylight, Fluorescent, Tungsten, Flash)
   the camera lists. While live view runs, the settings are read again
   every 3 seconds, so a dial turned on the camera shows here.
+- **Focus and Take Picture.** Under the picture are PentaxUtility's focus
+  buttons: ◀◀◀, ◀◀ and ◀ move focus nearer by 5, 2 and 1 steps, ▶, ▶▶
+  and ▶▶▶ farther, **AF** autofocuses, and **Reverse** swaps near and far
+  for a lens that turns the other way. The camera moves the lens only in
+  live view, with the camera and lens set to AF. **Take Picture** takes
+  one photo (autofocusing first while **AF first** is on; turn it off to
+  keep focus where the buttons put it) and saves it to `Pictures/PentaxAI`
+  on your Mac, with the camera's own copy left on its card. **Show in
+  Finder** opens the last one. Live view comes back by itself a moment
+  after the shot.
 - **Only on your press.** Nothing on the camera changes unless you press
-  Apply or pick a value. The coach never fires the shutter.
+  Apply, pick a value or press a focus button, and the shutter fires only
+  when you press Take Picture. Tips never take a photo for you.
 
 ## What's in 0.4.1
 
@@ -192,14 +203,15 @@ itself is never needed.
 
 1. Bring PentaxUtility up to date and add the engine changes PentaxAI
    needs, which aren't in PentaxUtility's `main` yet: reading camera
-   settings (0.4 and later), and live view frames and the white balance
-   write (0.5 and later):
+   settings (0.4 and later), and live view frames, the white balance
+   write, focus moves and taking a photo (0.5 and later):
    ```sh
    cd ~/Code/PentaxUtility
    git switch main && git pull
    git switch -c engine-camera-settings
    git am ../PentaxAI/engine-patches/0003-Engine-read-camera-settings-for-other-apps.patch
    git am ../PentaxAI/engine-patches/0004-Engine-live-view-frames-and-white-balance-for-other-.patch
+   git am ../PentaxAI/engine-patches/0005-Engine-photos-autofocus-and-focus-moves-for-other-ap.patch
    swift run RunTests
    ```
    The tests end with `All 147 tests passed`.
@@ -210,7 +222,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 112 tests passed`. The app lands in
+   The tests end with `All 113 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
@@ -240,7 +252,7 @@ placeholders.
 What goes to the AI server: the test's numbers, the camera's model name (or
 the nickname you gave the body in PentaxUtility) and the lens name the photo
 gives. Never a serial number, a file name, a note from the health log or a
-photo. By default the app only talks to addresses on your
+photo you took. By default the app only talks to addresses on your
 own network; a public address needs the **Allow a public address** switch.
 
 To catch mistakes before they're committed, run `scripts/install-hooks.sh`
@@ -264,7 +276,8 @@ frame (720 × 480, re-encoded so it carries no metadata), the readings, the
 camera model, the settings the app can name with the values each changeable
 one allows, the shooting mode, your notes for the coach and the last three
 tips. The coach's sessions, with their thumbnails and ratings, stay in the
-app's support folder on this Mac. The downloader only fetches https links on
+app's support folder on this Mac, and the photos you take with Take Picture
+stay in `Pictures/PentaxAI`; neither is sent anywhere. The downloader only fetches https links on
 Ricoh's sites.
 
 ## How it's laid out

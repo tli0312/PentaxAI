@@ -64,6 +64,14 @@ public enum CoachText {
         return String(format: "%.1f°", abs(degrees)) + (degrees > 0 ? " (right side low)" : " (left side low)")
     }
 
+    /// "Focus moved nearer 2 steps", for a focus button: positive steps are farther.
+    public static func focusMove(steps: Int) -> String {
+        guard steps != 0 else { return "Focus didn't move" }
+        let way = steps > 0 ? "farther" : "nearer"
+        let count = abs(steps) == 1 ? "1 step" : "\(abs(steps)) steps"
+        return "Focus moved \(way) \(count)"
+    }
+
     /// The readings as lines, for the screen and the prompt.
     public static func lines(_ r: LiveReadings, mode: ShootingMode, limits: CoachThresholds = CoachThresholds()) -> [String] {
         var out: [String] = []

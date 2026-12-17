@@ -103,6 +103,7 @@ await runTest("LiveReadingsTests.testMotionComparesWithTheFrameBefore") { LiveRe
 await runTest("LiveReadingsTests.testATinyFrameGivesEmptyReadings") { LiveReadingsTests().testATinyFrameGivesEmptyReadings() }
 await runTest("CoachWarningTests.testWarningsFollowTheShootingMode") { CoachWarningTests().testWarningsFollowTheShootingMode() }
 await runTest("CoachWarningTests.testTextIsWrittenTheSameWayOnScreenAndInThePrompt") { CoachWarningTests().testTextIsWrittenTheSameWayOnScreenAndInThePrompt() }
+await runTest("CoachWarningTests.testFocusMovesAreSaidInPlainWords") { CoachWarningTests().testFocusMovesAreSaidInPlainWords() }
 await runTest("CoachChangeTests.testChangesAreFoundOnTheCamerasOwnList") { try CoachChangeTests().testChangesAreFoundOnTheCamerasOwnList() }
 await runTest("CoachChangeTests.testAChangeTheCameraDoesNotListIsRefused") { CoachChangeTests().testAChangeTheCameraDoesNotListIsRefused() }
 await runTest("CoachChangeTests.testApplyChecksTheCameraAsItIsNow") { try CoachChangeTests().testApplyChecksTheCameraAsItIsNow() }

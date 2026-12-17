@@ -5,7 +5,8 @@ import ToolKit
 /// Live view from the camera with the readings worked out on the Mac and one
 /// tip at a time from the quick model. The exposure controls under live view
 /// and a tip's Apply button change the camera's settings, and only when you
-/// use them. The shutter is never fired.
+/// use them. The focus buttons move focus, and Take Picture is the only way
+/// the shutter fires from here.
 struct CoachView: View {
     @ObservedObject var model: CoachModel
     @ObservedObject var link: CameraLink
@@ -19,6 +20,9 @@ struct CoachView: View {
             HStack(alignment: .top, spacing: 0) {
                 VStack(spacing: 0) {
                     liveView
+                    focusBar
+                        .padding(.horizontal, 14)
+                        .padding(.top, 10)
                     exposureBar
                         .padding(.horizontal, 14)
                         .padding(.top, 10)
@@ -51,7 +55,7 @@ struct CoachView: View {
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            Text("Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. The camera's settings change only when you press Apply on a tip or pick a value under the picture.")
+            Text("Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. The camera's settings change only when you press Apply on a tip or pick a value under the picture, and a photo is taken only when you press Take Picture.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
@@ -88,7 +92,7 @@ struct CoachView: View {
             return link.hasCamera ? "The camera isn't in Pentax control mode yet."
                 : "No camera connected. Connect it over USB in Pentax control mode."
         }
-        if link.liveViewActive { return "\(body) in live view. The shutter is never fired from here." }
+        if link.liveViewActive { return "\(body) in live view. The shutter fires only when you press Take Picture." }
         return "\(body) connected. Press Start Live View."
     }
 
@@ -131,6 +135,59 @@ struct CoachView: View {
         case .motion: return "hand.raised"
         case .focus: return "scope"
         }
+    }
+
+    // MARK: Focus and Take Picture
+
+    /// PentaxUtility's focus buttons and Take Photo, for the coach's page.
+    /// Focus moves need live view on, and the camera and lens in AF.
+    private var focusBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("Focus").font(.headline)
+                focusButton("◀◀◀", steps: -5, help: "Nearer, large step")
+                focusButton("◀◀", steps: -2, help: "Nearer")
+                focusButton("◀", steps: -1, help: "Nearer, small step")
+                Button("AF") { model.autofocus() }
+                    .disabled(!link.isTethered || model.isTakingPicture)
+                    .help("Autofocus without taking a picture.")
+                focusButton("▶", steps: 1, help: "Farther, small step")
+                focusButton("▶▶", steps: 2, help: "Farther")
+                focusButton("▶▶▶", steps: 5, help: "Farther, large step")
+                Toggle("Reverse", isOn: $model.reverseFocus)
+                    .help("Swap near and far, if the lens turns the other way.")
+                Spacer(minLength: 8)
+                Toggle("AF first", isOn: $model.autofocusOnShot)
+                    .help("Autofocus before each picture. Turn off to keep focus where the buttons put it.")
+                Button {
+                    model.takePicture()
+                } label: {
+                    if model.isTakingPicture {
+                        Label("Taking…", systemImage: "camera.fill")
+                    } else {
+                        Label("Take Picture", systemImage: "camera.fill")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!link.isTethered || model.isTakingPicture)
+                .help("Take a picture and save it to Pictures/PentaxAI. The camera keeps its own copy on the card.")
+            }
+            if let note = model.shotNote {
+                HStack(spacing: 8) {
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    if model.lastPhoto != nil {
+                        Button("Show in Finder") { model.revealLastPhoto() }
+                            .buttonStyle(.link).font(.caption)
+                    }
+                }
+            }
+        }
+    }
+
+    private func focusButton(_ title: String, steps: Int, help: String) -> some View {
+        Button(title) { model.focus(steps: steps) }
+            .disabled(!link.liveViewActive || model.isTakingPicture)
+            .help(help + ". Needs live view on and the camera and lens in AF.")
     }
 
     // MARK: Exposure controls

@@ -13,7 +13,8 @@ import Vision
 /// a second, and asks the quick model for one tip when you press Coach or,
 /// with auto tips on, when the view has been steady and something changed.
 /// The camera's settings change only when you press Apply on a tip or pick
-/// a value in the exposure controls under live view.
+/// a value in the exposure controls under live view, focus moves only on the
+/// focus buttons, and the shutter fires only on Take Picture.
 @MainActor
 final class CoachModel: ObservableObject {
     enum TipState: Equatable {
@@ -33,6 +34,23 @@ final class CoachModel: ObservableObject {
     @Published private(set) var session: CoachSession?
     /// What the last Apply or control change did, such as "Shutter speed set to 1/50".
     @Published private(set) var cameraNote: String?
+
+    /// What the last focus press or photo did, such as "Focus moved nearer 2 steps".
+    @Published private(set) var shotNote: String?
+    /// The last photo Take Picture saved, in `photoFolder`.
+    @Published private(set) var lastPhoto: URL?
+
+    /// Swaps near and far on the focus buttons, for a body that turns the other way.
+    @Published var reverseFocus: Bool {
+        didSet {
+            UserDefaults.standard.set(reverseFocus, forKey: Keys.reverseFocus)
+            link.reverseFocus = reverseFocus
+        }
+    }
+    /// Take Picture autofocuses first. Off keeps focus where the buttons put it.
+    @Published var autofocusOnShot: Bool {
+        didSet { UserDefaults.standard.set(autofocusOnShot, forKey: Keys.autofocusOnShot) }
+    }
 
     @Published var mode: ShootingMode {
         didSet { UserDefaults.standard.set(mode.rawValue, forKey: Keys.mode) }
@@ -54,6 +72,8 @@ final class CoachModel: ObservableObject {
         static let mode = "Coach.mode"
         static let auto = "Coach.autoTips"
         static let preferences = "Coach.preferences"
+        static let reverseFocus = "Coach.reverseFocus"
+        static let autofocusOnShot = "Coach.autofocusOnShot"
     }
 
     private var scheduler = CoachScheduler()
@@ -83,6 +103,9 @@ final class CoachModel: ObservableObject {
         mode = ShootingMode(rawValue: defaults.string(forKey: Keys.mode) ?? "") ?? .general
         autoTips = defaults.object(forKey: Keys.auto) as? Bool ?? true
         preferences = defaults.string(forKey: Keys.preferences) ?? ""
+        reverseFocus = defaults.bool(forKey: Keys.reverseFocus)
+        autofocusOnShot = defaults.object(forKey: Keys.autofocusOnShot) as? Bool ?? true
+        link.reverseFocus = reverseFocus
     }
 
     var body: String? { helper.connectedBody }
@@ -325,6 +348,60 @@ final class CoachModel: ObservableObject {
     func canApply(_ tip: CoachTip) -> Bool {
         guard let change = tip.change, link.isTethered else { return false }
         return CoachChanges.problem(applying: change, controls: controls) == nil
+    }
+
+    // MARK: Focus and Take Picture
+
+    /// Where Take Picture's photos go (the camera keeps its own copy on the card).
+    var photoFolder: URL { link.saveFolder }
+
+    /// The camera is busy with a photo, so the buttons wait.
+    var isTakingPicture: Bool { link.captureState != .idle }
+
+    /// A focus button: positive steps farther, negative nearer. Only on your press.
+    func focus(steps: Int) {
+        guard link.isTethered else {
+            shotNote = "The camera isn't in Pentax control mode, so focus didn't move."
+            return
+        }
+        guard link.liveViewActive else {
+            shotNote = "Focus moves need live view on."
+            return
+        }
+        guard link.focus(steps: steps) else { return }
+        shotNote = CoachText.focusMove(steps: steps) + ". The camera and lens need AF for this; in MF, turn the focus ring."
+    }
+
+    /// AF: the camera focuses without taking a photo. Only on your press.
+    func autofocus() {
+        guard link.isTethered else {
+            shotNote = "The camera isn't in Pentax control mode, so it didn't focus."
+            return
+        }
+        guard link.autofocus() else { return }
+        shotNote = "Asked the camera to autofocus."
+    }
+
+    /// Take Picture: the one place the coach fires the shutter, only on your press.
+    func takePicture() {
+        guard link.isTethered else {
+            shotNote = "The camera isn't in Pentax control mode, so no photo was taken."
+            return
+        }
+        guard !isTakingPicture else { return }
+        guard link.takePhoto(autofocus: autofocusOnShot) else { return }
+        shotNote = autofocusOnShot ? "Taking a picture, with autofocus first…" : "Taking a picture…"
+    }
+
+    /// Called by the app for each photo saved from the camera.
+    func photoSaved(_ url: URL) {
+        lastPhoto = url
+        shotNote = "Saved \(url.lastPathComponent) to \(photoFolder.lastPathComponent) in Pictures. It's on the camera's card too."
+    }
+
+    func revealLastPhoto() {
+        guard let lastPhoto else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([lastPhoto])
     }
 
     // MARK: History and ratings
