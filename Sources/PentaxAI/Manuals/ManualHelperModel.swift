@@ -59,6 +59,9 @@ final class ManualHelperModel: ObservableObject {
     /// The camera's settings as last read, for the settings list.
     @Published private(set) var lastSnapshot: CameraSnapshot?
     @Published private(set) var readingCamera = false
+    /// What changed in the status block since the read before, for checking
+    /// which offset a setting changed on the camera lives at.
+    @Published private(set) var blockChanges: [PentaxStatusBlock.Change] = []
 
     let library: ManualLibraryModel
     let settings: AISettingsStore
@@ -203,6 +206,11 @@ final class ManualHelperModel: ObservableObject {
         }
         guard link.isTethered else { return nil }
         let snapshot = Self.snapshot(of: link, body: connected)
+        if let old = lastSnapshot, ManualCatalog.sameBody(old.body, snapshot.body) {
+            blockChanges = PentaxStatusBlock.changes(from: old.statusBlock, to: snapshot.statusBlock)
+        } else {
+            blockChanges = []
+        }
         lastSnapshot = snapshot
         return snapshot
     }

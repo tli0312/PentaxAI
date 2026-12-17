@@ -66,7 +66,9 @@ await runTest("ManualReadingTests.testChunksStayOnTheirPageAndKeepTheHeading") {
 await runTest("ManualReadingTests.testButtonIconsAreMarked") { ManualReadingTests().testButtonIconsAreMarked() }
 await runTest("ManualReadingTests.testLoneLettersOutsideBodyFontAreIcons") { ManualReadingTests().testLoneLettersOutsideBodyFontAreIcons() }
 await runTest("ManualReadingTests.testKeywordQueryKeepsMenuNamesWhole") { ManualReadingTests().testKeywordQueryKeepsMenuNamesWhole() }
+await runTest("ManualReadingTests.testShortNamesAreSpelledOut") { ManualReadingTests().testShortNamesAreSpelledOut() }
 await runTest("ManualSearchTests.testKeywordSearchIsExactAndLimitedToTheBody") { try await ManualSearchTests().testKeywordSearchIsExactAndLimitedToTheBody() }
+await runTest("ManualSearchTests.testShortNamesFindThePageThatSpellsThemOut") { try await ManualSearchTests().testShortNamesFindThePageThatSpellsThemOut() }
 await runTest("ManualSearchTests.testMeaningSearchFindsWhatKeywordsMiss") { try await ManualSearchTests().testMeaningSearchFindsWhatKeywordsMiss() }
 await runTest("ManualSearchTests.testEmbeddingProblemsLeaveKeywordSearch") { try await ManualSearchTests().testEmbeddingProblemsLeaveKeywordSearch() }
 await runTest("ManualSearchTests.testFusionRewardsBothLists") { ManualSearchTests().testFusionRewardsBothLists() }
@@ -82,11 +84,13 @@ await runTest("ManualTestQuestionTests.testTheTestFileAndItsVerdicts") { try Man
 await runTest("ManualDownloadTests.testAPDFIsSavedUnderTheBodyName") { try await ManualDownloadTests().testAPDFIsSavedUnderTheBodyName() }
 await runTest("ManualDownloadTests.testBadDownloadsAreRefused") { await ManualDownloadTests().testBadDownloadsAreRefused() }
 await runTest("CameraSettingsTests.testSettingsGetNamesFromTheStandardAndTheStatusBlock") { CameraSettingsTests().testSettingsGetNamesFromTheStandardAndTheStatusBlock() }
+await runTest("CameraSettingsTests.testTheK1StatusBlockGivesMoreSettings") { CameraSettingsTests().testTheK1StatusBlockGivesMoreSettings() }
+await runTest("CameraSettingsTests.testStatusBlockChangesShowWhereASettingLives") { CameraSettingsTests().testStatusBlockChangesShowWhereASettingLives() }
 await runTest("CameraSettingsTests.testQuestionsPickTheirSettings") { CameraSettingsTests().testQuestionsPickTheirSettings() }
 await runTest("CameraSettingsTests.testPromptCarriesOnlyKnownSettingsForTheSameCamera") { CameraSettingsTests().testPromptCarriesOnlyKnownSettingsForTheSameCamera() }
 await runTest("CameraSettingsTests.testCameraNoteIsCheckedAgainstTheCamera") { CameraSettingsTests().testCameraNoteIsCheckedAgainstTheCamera() }
 await runTest("CameraSettingsTests.testAnswerKeepsAGoodNoteAndDropsABadOne") { await CameraSettingsTests().testAnswerKeepsAGoodNoteAndDropsABadOne() }
 
 let failures = TestLog.shared.failureCount
-print(failures == 0 ? "All 81 tests passed" : "\(failures) checks failed")
+print(failures == 0 ? "All 85 tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

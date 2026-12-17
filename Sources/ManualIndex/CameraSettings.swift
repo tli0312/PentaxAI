@@ -5,7 +5,9 @@ import PTPKit
 /// "White balance: Auto". Read over USB, never changed from here.
 public struct CameraSetting: Sendable, Equatable, Identifiable {
     public enum Key: String, Sendable, CaseIterable {
-        case exposureMode, aperture, shutter, iso, exposureComp, whiteBalance, focus, metering, drive, fileFormat
+        case exposureMode, aperture, shutter, iso, exposureComp, whiteBalance, whiteBalanceAdjust, focus, afArea, metering
+        case shakeReduction, drive, bracketing, fileFormat, jpegQuality, jpegSize, customImage, colorSpace, flashMode
+        case flashComp, autoISO, lens, focalLength, lensApertures
 
         public var name: String {
             switch self {
@@ -19,6 +21,20 @@ public struct CameraSetting: Sendable, Equatable, Identifiable {
             case .metering: return "Metering"
             case .drive: return "Drive"
             case .fileFormat: return "File format"
+            case .whiteBalanceAdjust: return "White balance fine adjustment"
+            case .afArea: return "AF area"
+            case .shakeReduction: return "Shake Reduction"
+            case .bracketing: return "Exposure bracketing"
+            case .jpegQuality: return "JPEG quality"
+            case .jpegSize: return "JPEG size"
+            case .customImage: return "Custom Image"
+            case .colorSpace: return "Color space"
+            case .flashMode: return "Flash mode"
+            case .flashComp: return "Flash compensation"
+            case .autoISO: return "Auto ISO range"
+            case .lens: return "Lens"
+            case .focalLength: return "Focal length"
+            case .lensApertures: return "Lens aperture range"
             }
         }
     }
@@ -62,11 +78,14 @@ public struct CameraSnapshot: Sendable, Equatable {
     public var body: String
     public var settings: [CameraSetting]
     public var readAt: Date
+    /// The status block as read, for showing what changed between two reads.
+    public var statusBlock: [UInt8]
 
-    public init(body: String, settings: [CameraSetting], readAt: Date) {
+    public init(body: String, settings: [CameraSetting], readAt: Date, statusBlock: [UInt8] = []) {
         self.body = body
         self.settings = settings
         self.readAt = readAt
+        self.statusBlock = statusBlock
     }
 
     /// The standard PTP properties the helper asks the camera for. Values
@@ -94,11 +113,16 @@ public struct CameraSnapshot: Sendable, Equatable {
     /// Builds the list from what the engine read. `exposure` comes from the
     /// exposure controls, `conditions` from the status block, `properties`
     /// from the standard properties (code to current value). Each setting
-    /// comes from the most exact source that answered.
+    /// comes from the most exact source that answered. For a body whose
+    /// status block is mapped (the K-1 and K-1 Mark II), the block also
+    /// gives the lens, Shake Reduction and the other settings in
+    /// `PentaxStatusBlock`, and its names win over the standard properties,
+    /// which the K-1 fills with its own codes.
     public static func make(body: String, exposure: [ExposureReading], conditions: PentaxConditions?,
                             properties: [UInt16: Int64], readAt: Date) -> CameraSnapshot {
+        let mapped = conditions != nil && PentaxStatusBlock.isMapped(body: body)
         var out: [CameraSetting] = []
-        if let mode = exposureMode(properties[programCode], conditions: conditions) { out.append(mode) }
+        if let mode = exposureMode(properties[programCode], conditions: conditions, mapped: mapped) { out.append(mode) }
 
         let fromControls = Dictionary(exposure.map { ($0.key, $0.label) }, uniquingKeysWith: { first, _ in first })
         if let label = fromControls[.aperture] {
@@ -120,30 +144,46 @@ public struct CameraSnapshot: Sendable, Equatable {
         } else if let text = conditions?.exposureCompText {
             out.append(CameraSetting(key: .exposureComp, value: text + " EV", source: "status block", known: true))
         }
-        if let wb = whiteBalance(properties[whiteBalanceCode], conditions: conditions) { out.append(wb) }
-        if let focus = focus(properties[focusModeCode], conditions: conditions) { out.append(focus) }
-        if let meter = metering(properties[meteringCode]) { out.append(meter) }
+        if let wb = whiteBalance(properties[whiteBalanceCode], conditions: conditions, mapped: mapped) { out.append(wb) }
+        if let focus = focus(properties[focusModeCode], conditions: conditions, mapped: mapped) { out.append(focus) }
+        if let meter = metering(properties[meteringCode], conditions: conditions, mapped: mapped) { out.append(meter) }
         if let c = conditions {
             out.append(CameraSetting(key: .drive, value: c.isContinuousDrive ? "Continuous shooting" : "Single frame or self-timer",
                                      source: "status block 492 = \(c.driveMode)", known: true))
             if let format = c.writingFormat {
                 let names = ["JPEG", "RAW", "RAW+JPEG"]
                 let known = Int(format) < names.count
-                out.append(CameraSetting(key: .fileFormat, value: known ? names[Int(format)] : "Camera code \(format)",
-                                         source: "status block 524 = \(format)", known: known))
+                var value = known ? names[Int(format)] : "Camera code \(format)"
+                var source = "status block 524 = \(format)"
+                // Which RAW: PEF or DNG.
+                if mapped, format == 1 || format == 2, let raw = PentaxStatusBlock.u32(c.raw, PentaxStatusBlock.Offset.rawFormat) {
+                    source += ", \(PentaxStatusBlock.Offset.rawFormat) = \(raw)"
+                    if raw == 0 { value += format == 1 ? " (PEF)" : ", RAW as PEF" }
+                    if raw == 1 { value += format == 1 ? " (DNG)" : ", RAW as DNG" }
+                }
+                out.append(CameraSetting(key: .fileFormat, value: value, source: source, known: known))
             }
+            if mapped { out += PentaxStatusBlock.settings(c.raw, fileFormat: c.writingFormat) }
         }
-        return CameraSnapshot(body: body, settings: out, readAt: readAt)
+        let order = Dictionary(uniqueKeysWithValues: CameraSetting.Key.allCases.enumerated().map { ($1, $0) })
+        out.sort { (order[$0.key] ?? 0) < (order[$1.key] ?? 0) }
+        return CameraSnapshot(body: body, settings: out, readAt: readAt, statusBlock: conditions?.raw ?? [])
     }
 
     private static func hex(_ v: Int64) -> String { String(format: "0x%04X", UInt32(truncatingIfNeeded: v)) }
 
-    /// The PTP standard's ExposureProgramMode first, then the status block's
-    /// exposure mode, whose codes are known only for M, B and Astrotracer.
-    static func exposureMode(_ standard: Int64?, conditions: PentaxConditions?) -> CameraSetting? {
+    /// For a mapped body, the status block's exposure mode first (the K-1
+    /// reports 0 for ExposureProgramMode in M). Otherwise the PTP standard's
+    /// ExposureProgramMode, then the status block's mode, whose codes are
+    /// known there only for M, B and Astrotracer.
+    static func exposureMode(_ standard: Int64?, conditions: PentaxConditions?, mapped: Bool) -> CameraSetting? {
         let names: [Int64: String] = [
             1: "M (manual)", 2: "Program (automatic)", 3: "Av (aperture priority)", 4: "Tv (shutter priority)",
         ]
+        if mapped, let c = conditions, let name = PentaxStatusBlock.exposureModes[c.exposureMode] {
+            let source = "status block 184 = \(c.exposureMode)" + (standard.map { ", property 0x500E = \(hex($0))" } ?? "")
+            return CameraSetting(key: .exposureMode, value: name, source: source, known: true)
+        }
         if let v = standard, let name = names[v] {
             return CameraSetting(key: .exposureMode, value: name, source: "property 0x500E = \(v)", known: true)
         }
@@ -161,12 +201,18 @@ public struct CameraSnapshot: Sendable, Equatable {
         return nil
     }
 
-    /// The PTP standard's WhiteBalance values. Pentax's own values and the
-    /// status block's code have no known names yet.
-    static func whiteBalance(_ standard: Int64?, conditions: PentaxConditions?) -> CameraSetting? {
+    /// For a mapped body, the status block's white balance, which names
+    /// every Pentax setting. Otherwise the PTP standard's WhiteBalance values;
+    /// Pentax's own values and other bodies' status block codes have no
+    /// known names yet.
+    static func whiteBalance(_ standard: Int64?, conditions: PentaxConditions?, mapped: Bool) -> CameraSetting? {
         let names: [Int64: String] = [
             1: "Manual", 2: "Auto (AWB)", 4: "Daylight", 5: "Fluorescent light", 6: "Tungsten light", 7: "Flash",
         ]
+        if mapped, let c = conditions, let name = PentaxStatusBlock.whiteBalances[c.whiteBalance] {
+            let source = "status block 120 = \(c.whiteBalance)" + (standard.map { ", property 0x5005 = \(hex($0))" } ?? "")
+            return CameraSetting(key: .whiteBalance, value: name, source: source, known: true)
+        }
         if let v = standard {
             if let name = names[v] {
                 return CameraSetting(key: .whiteBalance, value: name, source: "property 0x5005 = \(v)", known: true)
@@ -180,12 +226,15 @@ public struct CameraSnapshot: Sendable, Equatable {
         return nil
     }
 
-    /// AF or MF from the status block (tested), with the standard FocusMode
-    /// when it says more. Which AF mode (AF.S, AF.C) isn't known yet.
-    static func focus(_ standard: Int64?, conditions: PentaxConditions?) -> CameraSetting? {
+    /// AF or MF from the status block (tested), with AF.S, AF.C or AF.A for a
+    /// mapped body and the standard FocusMode when it says more.
+    static func focus(_ standard: Int64?, conditions: PentaxConditions?, mapped: Bool) -> CameraSetting? {
         let extra = standard.map { ", property 0x500A = \(hex($0))" } ?? ""
         if let c = conditions {
             let source = "status block 196 = \(c.afMode)" + extra
+            if mapped, let name = PentaxStatusBlock.afModes[c.afMode] {
+                return CameraSetting(key: .focus, value: name, source: source, known: true)
+            }
             if c.afMode == 0 {
                 return CameraSetting(key: .focus, value: "Manual focus (MF)", source: source, known: true)
             }
@@ -202,10 +251,17 @@ public struct CameraSnapshot: Sendable, Equatable {
         }
     }
 
-    /// The PTP standard's ExposureMeteringMode. Only centre-weighted and spot
+    /// For a mapped body, the status block's metering (multi-segment,
+    /// center-weighted or spot). Otherwise the PTP standard's
+    /// ExposureMeteringMode. Only centre-weighted and spot
     /// have a sure Pentax name; how Pentax reports its multi-segment metering
     /// isn't known yet, so the other values aren't sent to the model.
-    static func metering(_ standard: Int64?) -> CameraSetting? {
+    static func metering(_ standard: Int64?, conditions: PentaxConditions?, mapped: Bool) -> CameraSetting? {
+        if mapped, let c = conditions, let code = PentaxStatusBlock.u32(c.raw, PentaxStatusBlock.Offset.metering),
+           let name = PentaxStatusBlock.meterings[code] {
+            let source = "status block \(PentaxStatusBlock.Offset.metering) = \(code)" + (standard.map { ", property 0x500B = \(hex($0))" } ?? "")
+            return CameraSetting(key: .metering, value: name, source: source, known: true)
+        }
         guard let v = standard else { return nil }
         switch v {
         case 2: return CameraSetting(key: .metering, value: "Center-weighted", source: "property 0x500B = 2", known: true)
@@ -236,6 +292,30 @@ public struct CameraSnapshot: Sendable, Equatable {
         (.drive, ["drive", "drive mode", "continuous", "burst", "self-timer", "self timer", "interval",
                   "bracketing", "remote control", "mirror up"]),
         (.fileFormat, ["raw", "jpeg", "jpg", "dng", "pef", "file format", "raw+jpeg", "image quality"]),
+        (.whiteBalanceAdjust, ["white balance", "wb", "awb", "fine adjustment", "fine-tune", "green cast", "magenta cast",
+                               "color cast", "colour cast", "wb shift"]),
+        (.afArea, ["af area", "af point", "af points", "focus point", "focus points", "focus area", "spot af",
+                   "zone select", "expanded area", "auto area", "af point selection"]),
+        (.shakeReduction, ["shake reduction", "sr", "stabilization", "stabilisation", "image stabilization",
+                           "image stabilisation", "stabilizer", "camera shake", "tripod", "horizon correction",
+                           "astrotracer", "blurry", "blur"]),
+        (.bracketing, ["bracketing", "bracket", "exposure bracketing", "hdr"]),
+        (.jpegQuality, ["jpeg", "jpg", "jpeg quality", "image quality", "compression", "file size"]),
+        (.jpegSize, ["jpeg", "jpg", "jpeg size", "image size", "resolution", "megapixel", "megapixels",
+                     "recorded pixels", "file size"]),
+        (.customImage, ["custom image", "monochrome", "black and white", "b&w", "bleach bypass", "reversal film",
+                        "cross processing", "saturation", "contrast", "sharpness", "picture style", "jpeg look"]),
+        (.colorSpace, ["color space", "colour space", "srgb", "adobe rgb", "adobergb"]),
+        (.flashMode, ["flash", "speedlight", "red-eye", "red eye", "slow sync", "slow-speed sync", "trailing curtain",
+                      "rear curtain", "wireless flash", "flash mode"]),
+        (.flashComp, ["flash", "flash compensation", "flash exposure compensation", "flash output"]),
+        (.autoISO, ["auto iso", "iso range", "iso limit", "iso limits", "maximum iso", "minimum iso", "max iso", "min iso"]),
+        (.lens, ["lens", "lenses", "zoom", "prime", "focal length", "wide angle", "wide-angle", "telephoto",
+                 "lens correction", "distortion", "aperture ring"]),
+        (.focalLength, ["focal length", "zoom", "mm", "wide angle", "wide-angle", "telephoto", "crop", "astrotracer",
+                        "500 rule", "star trails"]),
+        (.lensApertures, ["aperture", "widest aperture", "maximum aperture", "minimum aperture", "f-stop", "f stop",
+                          "f-number", "f number", "depth of field", "aperture ring", "stop down"]),
     ]
 
     /// The settings a question is about, in the order the snapshot lists them.

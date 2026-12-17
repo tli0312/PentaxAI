@@ -15,7 +15,11 @@ server is off.
   its current settings before it answers (exposure mode, aperture, shutter
   speed, ISO, exposure compensation, white balance, AF or MF, metering,
   drive and file format) and shows the ones your question is about next to
-  the answer, as in "Your K-1 now: Focus: Manual focus (MF)". The model gets
+  the answer, as in "Your K-1 now: Focus: Manual focus (MF)". On the K-1 and
+  K-1 Mark II it also reads the lens (name, focal length now and aperture
+  range), Shake Reduction, AF.S or AF.C, white balance fine adjustment,
+  exposure bracketing, Custom Image, JPEG quality and size, PEF or DNG,
+  color space, flash mode and flash compensation, and the Auto ISO range. The model gets
   those settings too, so it can say "your camera is in MF, so switch to AF
   first". That note is checked like the rest of the answer: a note that
   names a number the camera didn't report is dropped. It only reads; nothing
@@ -25,7 +29,16 @@ server is off.
   camera code and is never sent to the model. Turn off **Use camera
   settings** to ask without them. Settings are only used when the question
   is about the connected camera's manual.
-- The lens isn't read: the camera doesn't report it over USB.
+- **Checking the settings on a camera.** The K-1's extra settings come from
+  the camera's status block, mapped from pktriggercord's notes. Change one
+  setting on the camera and press **Read Again**: the list shows which
+  places in the block changed, and **Copy** puts the list and the changes
+  on the clipboard to send. The AF area mode is shown as a code until it's
+  mapped. The KP and K-3 Mark III get the first ten settings only, until
+  their blocks are mapped.
+- Questions with MF, AF, WB, EV or SR also search for the words the manual
+  spells out ("manual focus", "focus mode"), so "How do I turn on MF?" finds
+  the focus mode switch.
 
 ## What's in 0.3
 
@@ -121,7 +134,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 81 tests passed`. The app lands in
+   The tests end with `All 85 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **AI Server**, choose
@@ -176,19 +189,24 @@ Ricoh's sites.
   embeddings), server profiles, and the rule on which addresses it may use.
 - `Sources/ManualIndex`: the manual helper's engine: the download list and
   downloader, reading PDF pages and their printed page numbers, the SQLite
-  search index, the camera settings the helper reads, and the check on the
-  model's cited answer and its note on the camera.
+  search index, the camera settings the helper reads (with the K-1's status
+  block map and the lens list), and the check on the model's cited answer
+  and its note on the camera.
 - `Sources/Reports`: each report's verdict, prompt, charts, and the check that
   the model only used numbers it was given. It reads the runs PentaxUtility
   saves; it never writes them.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
   report screens, Manual Helper and Manuals screens.
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
-- `scripts`: building the app, updating the engine, and the privacy check.
+- `scripts`: building the app, updating the engine, the privacy check, and
+  `generate-lens-list.py`, which makes the lens list from ExifTool's.
 - `engine-patches`: the PentaxUtility change this needs, until it's merged
   there. The earlier patches are now part of PentaxUtility's `main`.
 
 ## Licence
 
 GPLv3, like PentaxUtility. The app includes LibRaw (LGPL 2.1 or CDDL 1.0)
-through the shared engine.
+through the shared engine. The lens names come from ExifTool's Pentax lens
+list (copyright Phil Harvey, free software under the same terms as Perl,
+used here under the GPL). The K-1's status block map follows pktriggercord's
+notes (LGPL 3).

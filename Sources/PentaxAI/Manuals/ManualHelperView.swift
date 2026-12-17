@@ -1,3 +1,4 @@
+import AppKit
 import ManualIndex
 import SwiftUI
 import ToolKit
@@ -403,6 +404,11 @@ private struct CameraSettingsList: View {
                         .font(.caption.weight(.medium))
                 }
                 Spacer()
+                if let snapshot = model.lastSnapshot {
+                    Button("Copy") { Self.copy(snapshot, changes: model.blockChanges) }
+                        .font(.caption)
+                        .help("Copies the list and the changes since the last read, to paste into a message.")
+                }
                 Button(model.readingCamera ? "Reading…" : "Read Again") { model.refreshCamera() }
                     .font(.caption)
                     .disabled(model.readingCamera)
@@ -420,12 +426,31 @@ private struct CameraSettingsList: View {
                 }
                 .font(.caption)
                 .textSelection(.enabled)
+                if !model.blockChanges.isEmpty {
+                    Text("Changed in the status block since the last read (offset: before → now): "
+                         + model.blockChanges.map(\.text).joined(separator: ",  "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else if model.readingCamera {
                 ProgressRow(text: "Reading the camera…")
             }
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.06)))
+    }
+
+    /// The list as text: one line per setting with its source, then the changes.
+    static func copy(_ snapshot: CameraSnapshot, changes: [PentaxStatusBlock.Change]) {
+        var lines = ["\(snapshot.body), read at \(snapshot.readAt.formatted(date: .omitted, time: .standard))"]
+        lines += snapshot.settings.map { "\($0.name): \($0.value) (\($0.source))" }
+        if !changes.isEmpty {
+            lines.append("Changed since the last read: " + changes.map(\.text).joined(separator: ", "))
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
     }
 }
 

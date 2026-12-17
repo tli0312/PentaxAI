@@ -143,6 +143,13 @@ final class ManualReadingTests: XCTestCase {
         XCTAssertEqual(FTSQuery.make(#"What does "Custom Image" change?"#), #""Custom Image" OR "change""#)
         XCTAssertNil(FTSQuery.make("how do I use it?"))
     }
+
+    func testShortNamesAreSpelledOut() {
+        XCTAssertEqual(FTSQuery.make("How do I turn on MF?"), #""turn" OR "MF" OR "manual focus" OR "focus mode""#)
+        XCTAssertEqual(FTSQuery.make("WB for tungsten"), #""WB" OR "tungsten" OR "white balance""#)
+        // A spelled-out name already in the question isn't added twice.
+        XCTAssertEqual(FTSQuery.make(#"AF or "focus mode""#), #""focus mode" OR "AF" OR "autofocus""#)
+    }
 }
 
 /// An embedding model for the tests: one number for each topic word, so
@@ -215,6 +222,21 @@ final class ManualSearchTests: XCTestCase {
         try await index.setBody("K-1 Mark II", for: "K-1 manual.pdf")
         let moved = try await index.search("bulb", body: "K-1 Mark II", embedder: nil)
         XCTAssertEqual(moved.hits.first?.printed, 67)
+    }
+
+    func testShortNamesFindThePageThatSpellsThemOut() async throws {
+        let index = try ManualSearchIndex(path: ":memory:")
+        let pages = [
+            ManualPage(index: 48, printed: 48, heading: "Turning the Camera On and Off",
+                       text: "Turning the Camera On and Off\nTurn the main switch to ON. Turn it to OFF when you finish. The camera turns off by itself after a while."),
+            ManualPage(index: 51, printed: 51, heading: "Setting the Focus Method",
+                       text: "Setting the Focus Method\nSlide the focus mode switch on the front of the camera to choose autofocus or manual focus."),
+            ManualPage(index: 99, printed: 99, heading: "Catch-in Focus",
+                       text: "Catch-in Focus\nWith a manual lens, set MF and the shutter is released when the subject comes into focus."),
+        ]
+        _ = try await index.add(file("K-1 manual.pdf"), body: "K-1", pages: pages, embedder: nil)
+        let mf = try await index.search("How do I turn on MF?", body: "K-1", embedder: nil)
+        XCTAssertEqual(mf.hits.first?.printed, 51)
     }
 
     func testMeaningSearchFindsWhatKeywordsMiss() async throws {
