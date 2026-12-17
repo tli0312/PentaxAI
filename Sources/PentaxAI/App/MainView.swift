@@ -32,6 +32,8 @@ struct MainView: View {
                 ManualHelperView(model: app.manualHelper, library: manuals, link: app.link)
             case .settingsCheck:
                 SettingsCheckView(model: app.settingsCheck, link: app.link)
+            case .liveViewCoach:
+                CoachView(model: app.coach, link: app.link)
             case .manuals:
                 ManualLibraryView(library: manuals)
             case .aiServer:

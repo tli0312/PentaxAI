@@ -1,0 +1,234 @@
+import Coach
+import SwiftUI
+import ToolKit
+
+/// Live view from the camera with the readings worked out on the Mac and one
+/// tip at a time from the quick model. In this version a tip only suggests a
+/// change in words: nothing on the camera is changed.
+struct CoachView: View {
+    @ObservedObject var model: CoachModel
+    @ObservedObject var link: CameraLink
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding([.horizontal, .top], 18)
+                .padding(.bottom, 10)
+            Divider()
+            HStack(alignment: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    liveView
+                    tipStrip
+                        .padding(14)
+                }
+                .frame(minWidth: 480, maxWidth: .infinity)
+                Divider()
+                ScrollView {
+                    readingsPane
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .textSelection(.enabled)
+                }
+                .frame(width: 300)
+            }
+        }
+        .onDisappear { model.stopLiveView() }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Live View Coach").font(.title2.weight(.semibold))
+                Spacer()
+                if link.liveViewActive {
+                    Text(String(format: "%.0f frames a second", model.framesPerSecond))
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            Text("Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. Tips only suggest; nothing on the camera is changed.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                Picker("Shooting", selection: $model.mode) {
+                    ForEach(ShootingMode.allCases) { mode in
+                        Text(mode.name).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 460)
+                Toggle("Auto tips", isOn: $model.autoTips)
+                    .help("Ask for a tip by itself when the view has been steady for 2 seconds and the readings changed, at most once every 5 seconds.")
+                Spacer()
+                if link.liveViewActive {
+                    Button("Stop Live View") { model.stopLiveView() }
+                } else {
+                    Button("Start Live View") { model.startLiveView() }
+                        .disabled(!link.isTethered || model.body == nil)
+                }
+                Button("Coach") { model.coach() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!link.liveViewActive || model.readings == nil)
+                    .help("Ask for a tip now.")
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "camera").foregroundStyle(.secondary)
+                Text(cameraStatus).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var cameraStatus: String {
+        guard link.isTethered, let body = model.body else {
+            return link.hasCamera ? "The camera isn't in Pentax control mode yet."
+                : "No camera connected. Connect it over USB in Pentax control mode."
+        }
+        if link.liveViewActive { return "\(body) in live view. The shutter is never fired from here." }
+        return "\(body) connected. Press Start Live View."
+    }
+
+    // MARK: Live view
+
+    private var liveView: some View {
+        ZStack {
+            Rectangle().fill(Color.black)
+            if let frame = model.frame {
+                Image(decorative: frame, scale: 1)
+                    .resizable()
+                    .interpolation(.medium)
+                    .aspectRatio(contentMode: .fit)
+            } else {
+                Text(link.liveViewActive ? "Waiting for the first frame…" : "Live view is off.")
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            if !model.warnings.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(model.warnings) { warning in
+                        Label(warning.text, systemImage: icon(for: warning.kind))
+                            .font(.callout.weight(.medium))
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                            .foregroundStyle(.yellow)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .aspectRatio(3.0 / 2.0, contentMode: .fit)
+    }
+
+    private func icon(for kind: CoachWarning.Kind) -> String {
+        switch kind {
+        case .highlights: return "sun.max.trianglebadge.exclamationmark"
+        case .shadows: return "moon.fill"
+        case .tilt: return "level"
+        case .motion: return "hand.raised"
+        case .focus: return "scope"
+        }
+    }
+
+    // MARK: Tip
+
+    @ViewBuilder
+    private var tipStrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch model.tipState {
+            case .idle:
+                Text(model.autoTips ? "Hold the camera still for a tip, or press Coach." : "Press Coach for a tip.")
+                    .foregroundStyle(.secondary)
+            case .asking(let name, let auto):
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(auto ? "The view is steady, asking \(name) for a tip…" : "Asking \(name) for a tip…")
+                        .foregroundStyle(.secondary)
+                }
+            case .failed(let why):
+                Label(why, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+            case .shown(let tip):
+                tipCard(tip)
+            }
+            if let note = model.note {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
+    }
+
+    private func tipCard(_ tip: CoachTip) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(tip.tip).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            Text(tip.reason).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let change = tip.change {
+                Label("Suggested change: \(change.title) (now \(change.from))"
+                      + (change.changeable ? "" : ". The camera's mode doesn't let this be set from the Mac."),
+                      systemImage: "slider.horizontal.3")
+                    .font(.callout)
+            }
+            if let note = tip.changeNote {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 10) {
+                Text("Useful?").font(.caption).foregroundStyle(.secondary)
+                thumb(tip, useful: true)
+                thumb(tip, useful: false)
+                Spacer()
+                Text(String(format: "%@, %.1f s%@", tip.model, tip.seconds, tip.sawPicture ? "" : ", readings only"))
+                    .font(.caption).foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func thumb(_ tip: CoachTip, useful: Bool) -> some View {
+        let rated = model.rating(of: tip.id) == useful
+        let name = useful ? "hand.thumbsup" : "hand.thumbsdown"
+        return Button {
+            model.rate(tip.id, useful: useful)
+        } label: {
+            Image(systemName: rated ? name + ".fill" : name)
+        }
+        .buttonStyle(.borderless)
+        .help(useful ? "This tip was useful" : "This tip wasn't useful")
+    }
+
+    // MARK: Readings, notes and history
+
+    private var readingsPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Readings").font(.headline)
+            if let r = model.readings {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(CoachText.lines(r, mode: model.mode), id: \.self) { line in
+                        Text(line).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else {
+                Text("Readings show once live view is on. They work without an AI server.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Divider()
+            Text("Your notes for the coach").font(.headline)
+            TextField("Such as \"I like dark, moody shadows\"", text: $model.preferences, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(2...5)
+            Text("Sent with every tip request.").font(.caption).foregroundStyle(.secondary)
+            Divider()
+            Text("This session").font(.headline)
+            if let session = model.session, !session.entries.isEmpty {
+                Text("\(session.entries.count) tips. " + (session.ratingSummary ?? "None rated yet."))
+                    .font(.callout)
+                ForEach(Array(session.entries.suffix(5).reversed())) { entry in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.tip.tip).font(.callout)
+                        Text(entry.tip.at, style: .time).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                Text("No tips yet.").font(.callout).foregroundStyle(.secondary)
+            }
+            Button("Show Sessions in Finder") { model.revealSessions() }
+                .help("Each session's tips, readings, thumbnails and ratings are saved on this Mac.")
+        }
+    }
+}
