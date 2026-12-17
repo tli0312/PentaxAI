@@ -11,16 +11,21 @@ public struct ManualAnswer: Codable, Sendable, Equatable {
     public var citations: [Int]
     /// True when the excerpts don't answer the question.
     public var unsure: Bool
+    /// One sentence on how the connected camera's current settings bear on
+    /// the answer; empty when no camera was read or none bear on it.
+    public var cameraNote: String
 
-    public init(answer: String, steps: [String], citations: [Int], unsure: Bool) {
+    public init(answer: String, steps: [String], citations: [Int], unsure: Bool, cameraNote: String = "") {
         self.answer = answer
         self.steps = steps
         self.citations = citations
         self.unsure = unsure
+        self.cameraNote = cameraNote
     }
 
     private enum CodingKeys: String, CodingKey {
         case answer, steps, citations, unsure
+        case cameraNote = "camera_note"
     }
 
     // A model may leave out an empty list.
@@ -30,12 +35,13 @@ public struct ManualAnswer: Codable, Sendable, Equatable {
         steps = try c.decodeIfPresent([String].self, forKey: .steps) ?? []
         citations = try c.decodeIfPresent([Int].self, forKey: .citations) ?? []
         unsure = try c.decodeIfPresent(Bool.self, forKey: .unsure) ?? false
+        cameraNote = (try? c.decodeIfPresent(String.self, forKey: .cameraNote)) ?? ""
     }
 
     public static let schema: JSONValue = [
         "type": "object",
         "additionalProperties": false,
-        "required": ["answer", "steps", "citations", "unsure"],
+        "required": ["answer", "steps", "citations", "unsure", "camera_note"],
         "properties": [
             "answer": ["type": "string",
                        "description": "Up to five sentences answering the question, with the excerpt number in brackets, like [2], after each claim."],
@@ -45,6 +51,8 @@ public struct ManualAnswer: Codable, Sendable, Equatable {
                           "description": "The numbers of every excerpt the answer and steps came from."],
             "unsure": ["type": "boolean",
                        "description": "True when the excerpts don't answer the question."],
+            "camera_note": ["type": "string",
+                            "description": "One sentence on how the camera's current settings, if given, bear on the answer, using only those settings and values. Empty when no settings are given or none bear on it."],
         ],
     ]
 
@@ -53,7 +61,8 @@ public struct ManualAnswer: Codable, Sendable, Equatable {
         "answer" (string, up to five sentences, with the excerpt number in brackets like [2] after each claim),
         "steps" (array of strings: the menu path, one step each, or an empty array),
         "citations" (array of the excerpt numbers you used),
-        "unsure" (true when the excerpts don't answer the question, otherwise false).
+        "unsure" (true when the excerpts don't answer the question, otherwise false),
+        "camera_note" (string: one sentence on how the camera's current settings bear on the answer, or "" when none are given or none bear on it).
         """
 
     /// Reads a reply: a JSON object on its own, in a ```json block, or with words around it.
@@ -65,6 +74,7 @@ public struct ManualAnswer: Codable, Sendable, Equatable {
             var answer = try JSONDecoder().decode(ManualAnswer.self, from: Data(String(text[start...end]).utf8))
             answer.answer = answer.answer.trimmingCharacters(in: .whitespacesAndNewlines)
             answer.steps = answer.steps.map(ManualPrompt.cleanStep).filter { !$0.isEmpty }
+            answer.cameraNote = answer.cameraNote.trimmingCharacters(in: .whitespacesAndNewlines)
             return answer
         } catch {
             throw ManualProblem.notJSON
@@ -112,13 +122,25 @@ public struct ManualReply: Sendable, Equatable {
     public var sources: [ManualHit]
     public var model: String
     public var seconds: Double
+    /// The camera's settings the model was given, when a camera was read.
+    public var camera: CameraSnapshot?
+    /// Why the model's note on the camera wasn't shown, when it wasn't.
+    public var cameraNoteDropped: String?
 
-    public init(question: String, answer: ManualAnswer, sources: [ManualHit], model: String, seconds: Double) {
+    public init(question: String, answer: ManualAnswer, sources: [ManualHit], model: String, seconds: Double,
+                camera: CameraSnapshot? = nil, cameraNoteDropped: String? = nil) {
         self.question = question
         self.answer = answer
         self.sources = sources
         self.model = model
         self.seconds = seconds
+        self.camera = camera
+        self.cameraNoteDropped = cameraNoteDropped
+    }
+
+    /// The camera's settings that the question is about, to show beside the answer.
+    public var relevantSettings: [CameraSetting] {
+        camera?.relevant(to: question) ?? []
     }
 
     /// The excerpts the answer cites, in citation order.
@@ -146,7 +168,7 @@ public enum ManualOutcome: Sendable, Equatable {
 
 /// The prompt for a manual question.
 public enum ManualPrompt {
-    public static let version = 3
+    public static let version = 4
 
     /// A step without the number or bullet the model sometimes writes in
     /// front of it, since the app numbers the steps itself: "1. Press MENU"
@@ -170,16 +192,25 @@ public enum ManualPrompt {
         digit as a button name. \
         Answer from whatever the excerpts do say, even when they cover only part of the question, and say which \
         part they don't cover. Only when no excerpt bears on the question at all, set "unsure" to true, leave \
-        "steps" and "citations" empty, and say in "answer" that the manual doesn't cover it; don't guess.
+        "steps" and "citations" empty, and say in "answer" that the manual doesn't cover it; don't guess. \
+        When the owner's camera settings are listed, the answer still comes only from the excerpts, and \
+        "camera_note" gets one sentence on how the camera is set now where that matters for the answer, such as \
+        "Your camera is in manual focus (MF), so switch to AF first." Name only settings and values from the list, \
+        never a value it doesn't show, and put no excerpt number in it. Leave "camera_note" empty when no \
+        settings are listed or none bear on the question.
         """
 
     /// The messages to send. `body` is the camera the question is about, if
     /// one is chosen; `images` are rendered pages for excerpts (by number)
     /// whose page is mostly a picture.
     public static func messages(question: String, body: String, sources: [ManualHit], images: [Int: Data] = [:],
-                                inWords: Bool) -> [ChatMessage] {
+                                camera: CameraSnapshot? = nil, inWords: Bool) -> [ChatMessage] {
         var text = ""
         if !body.isEmpty { text += "Camera: \(body)\n" }
+        if let camera, camera.applies(to: body) {
+            let settings = camera.promptText(for: question)
+            if !settings.isEmpty { text += settings + "\n\n" }
+        }
         text += "Question: \(question)\n\nManual excerpts:\n"
         for (i, hit) in sources.enumerated() {
             var line = "\n[\(i + 1)] \(hit.body.isEmpty ? hit.fileName : hit.body + " manual"), \(hit.pageLabel)"
@@ -203,7 +234,10 @@ public enum ManualPrompt {
 /// that the search results show alone.
 public enum ManualAnswerer {
     public static func answer(question: String, body: String, sources: [ManualHit], images: [Int: Data] = [:],
+                              camera: CameraSnapshot? = nil,
                               model: String, client: ChatAnswering, timeout: TimeInterval) async -> ManualOutcome {
+        // A camera other than the one asked about says nothing about this question.
+        let camera = camera.flatMap { $0.applies(to: body) ? $0 : nil }
         guard !model.trimmingCharacters(in: .whitespaces).isEmpty else {
             return .unavailable("No quick model is chosen in Settings.")
         }
@@ -211,7 +245,7 @@ public enum ManualAnswerer {
             // Nothing in the manuals matched: that is the answer.
             let answer = ManualAnswer(answer: "The manual doesn't cover this: no page matched the question.",
                                       steps: [], citations: [], unsure: true)
-            return .answered(ManualReply(question: question, answer: answer, sources: [], model: "", seconds: 0))
+            return .answered(ManualReply(question: question, answer: answer, sources: [], model: "", seconds: 0, camera: camera))
         }
         var useSchema = true
         var useImages = !images.isEmpty
@@ -221,7 +255,7 @@ public enum ManualAnswerer {
         let start = Date()
         while attempts < 2 {
             let base = ManualPrompt.messages(question: question, body: body, sources: sources,
-                                             images: useImages ? images : [:], inWords: !useSchema)
+                                             images: useImages ? images : [:], camera: camera, inWords: !useSchema)
             let request = ChatRequest(model: model, messages: base + extra, temperature: 0.1, maxTokens: 800,
                                       jsonSchema: useSchema ? (name: "manual_answer", schema: ManualAnswer.schema) : nil)
             let reply: ChatReply
@@ -246,9 +280,20 @@ public enum ManualAnswerer {
             }
             attempts += 1
             switch check(reply.text, sourceCount: sources.count) {
-            case .success(let answer):
+            case .success(var answer):
+                // The note on the camera is checked against what the camera
+                // reported; a note with another value is left out, not retried.
+                var dropped: String?
+                if let camera {
+                    let checked = camera.check(note: answer.cameraNote)
+                    answer.cameraNote = checked.note
+                    dropped = checked.dropped
+                } else {
+                    answer.cameraNote = ""
+                }
                 return .answered(ManualReply(question: question, answer: answer, sources: sources, model: reply.model,
-                                             seconds: Date().timeIntervalSince(start)))
+                                             seconds: Date().timeIntervalSince(start), camera: camera,
+                                             cameraNoteDropped: dropped))
             case .failure(let problem):
                 lastProblem = problem.description
                 extra = [

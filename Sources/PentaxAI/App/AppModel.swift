@@ -68,6 +68,7 @@ final class AppModel: ObservableObject {
         health = RunReportModel(source: .health, settings: settings)
         manuals = ManualLibraryModel(settings: settings)
         manualHelper = ManualHelperModel(library: manuals, settings: settings)
+        manualHelper.link = link
 
         link.onSideShot = { [weak self] kind, url in
             guard let self else { return }

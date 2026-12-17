@@ -112,15 +112,39 @@ public enum FTSQuery {
         "set", "use", "using", "get", "make", "want", "if", "about", "into", "than", "then", "so", "any", "all",
     ]
 
+    /// Short names that manuals usually spell out, or explain under another
+    /// heading: "How do I turn on MF?" also searches for "manual focus" and
+    /// "focus mode", which is where the K-1 manual explains the switch.
+    static let expansions: [String: [String]] = [
+        "mf": ["manual focus", "focus mode"],
+        "af": ["autofocus", "focus mode"],
+        "wb": ["white balance"],
+        "awb": ["white balance"],
+        "ev": ["exposure compensation"],
+        "sr": ["shake reduction"],
+        "lv": ["live view"],
+    ]
+
     public static func make(_ question: String) -> String? {
-        let cleaned = terms(question).map { $0.replacingOccurrences(of: "\"", with: "\"\"") }
+        let cleaned = searchTerms(question).map { $0.replacingOccurrences(of: "\"", with: "\"\"") }
         guard !cleaned.isEmpty else { return nil }
         return cleaned.map { "\"\($0)\"" }.joined(separator: " OR ")
     }
 
     /// The search words of a question, in lower case.
     public static func words(_ question: String) -> [String] {
-        terms(question).map { $0.lowercased() }
+        searchTerms(question).map { $0.lowercased() }
+    }
+
+    /// The question's terms, then the spelled-out forms of its short names.
+    static func searchTerms(_ question: String) -> [String] {
+        var out = terms(question)
+        for term in out {
+            for extra in expansions[term.lowercased()] ?? [] where !out.contains(where: { $0.lowercased() == extra }) {
+                out.append(extra)
+            }
+        }
+        return out
     }
 
     /// The words and quoted phrases of a question, without the common
