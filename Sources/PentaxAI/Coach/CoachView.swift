@@ -13,7 +13,7 @@ struct CoachView: View {
 
     /// Temporary, for finding why the page drew blank on one Mac: parts named
     /// in PENTAXAI_COACH_WITHOUT (comma separated: header, focus, exposure,
-    /// tips, readings, and the header's rows title, about, modes, status) are
+    /// tips, readings, and the header's rows title, modes, status) are
     /// left out. Unset, every part shows.
     private static let leftOut: Set<String> = Set(
         (ProcessInfo.processInfo.environment["PENTAXAI_COACH_WITHOUT"] ?? "")
@@ -83,26 +83,26 @@ struct CoachView: View {
 
     // MARK: Header
 
-    /// The same header as the exposure-controls build, which drew fine on
-    /// Tong's Mac; the two-row version from the layout fix left the whole
-    /// window blank. Each row can be left out with PENTAXAI_COACH_WITHOUT
-    /// (title, about, modes, status) while this is being checked.
+    static let about = "Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. The camera's settings change only when you press Apply on a tip or pick a value under the picture, and a photo is taken only when you press Take Picture."
+
+    /// The header: title, then shooting mode, Auto tips, Start Live View and
+    /// Coach on one row, then the camera line. Each row can be left out with
+    /// PENTAXAI_COACH_WITHOUT (title, modes, status) while this is checked.
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             if shows("title") {
                 HStack {
+                    // The page's description is a tooltip: as a wrapping
+                    // paragraph here it left the whole window blank on
+                    // macOS 26 (Tong's runs pinned it to that one Text).
                     Text("Live View Coach").font(.title2.weight(.semibold))
+                        .help(Self.about)
                     Spacer()
                     if link.liveViewActive {
                         Text(String(format: "%.0f frames a second", model.framesPerSecond))
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
-            }
-            if shows("about") {
-                Text("Shows live view with readings worked out on your Mac, and asks the AI for one tip at a time. The camera's settings change only when you press Apply on a tip or pick a value under the picture, and a photo is taken only when you press Take Picture.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if shows("modes") {
                 HStack(spacing: 12) {
