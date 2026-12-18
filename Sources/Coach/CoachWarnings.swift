@@ -25,14 +25,19 @@ public struct CoachWarning: Sendable, Equatable, Identifiable {
 }
 
 public enum CoachWarnings {
-    public static func make(_ r: LiveReadings, mode: ShootingMode, limits: CoachThresholds = CoachThresholds()) -> [CoachWarning] {
+    /// `studioLight` is for live view in Studio: under flash the live view
+    /// shows only the modelling lamps, so its clipping says nothing about
+    /// the photo and isn't warned about. A photo is judged as it is.
+    public static func make(_ r: LiveReadings, mode: ShootingMode, limits: CoachThresholds = CoachThresholds(),
+                            studioLight: StudioLight? = nil) -> [CoachWarning] {
         var out: [CoachWarning] = []
-        if mode != .astro, r.highlightsClipped > limits.highlights {
+        let judgesExposure = studioLight != .strobes
+        if mode != .astro, judgesExposure, r.highlightsClipped > limits.highlights {
             var text = "Highlights clipping: \(CoachText.percent(r.highlightsClipped)) of the frame"
             if r.topThirdClipped > r.highlightsClipped * 1.5 { text += ", most of it in the top third" }
             out.append(CoachWarning(kind: .highlights, text: text))
         }
-        if mode.watchesShadows, r.shadowsClipped > limits.shadows {
+        if mode.watchesShadows, judgesExposure, r.shadowsClipped > limits.shadows {
             out.append(CoachWarning(kind: .shadows, text: "Shadows clipping: \(CoachText.percent(r.shadowsClipped)) of the frame is black"))
         }
         if mode.watchesTilt, let tilt = r.tiltDegrees, abs(tilt) >= limits.tilt {

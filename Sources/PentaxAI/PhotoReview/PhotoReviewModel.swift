@@ -280,6 +280,13 @@ final class PhotoReviewModel: ObservableObject {
         let mode = self.mode
         let frames = rawFrames
         let preferences = coach.preferences
+        // Read again for every review, so an edit to the guide counts at once.
+        var guide: CoachGuide?
+        do {
+            guide = try CoachGuideLibrary.app.guide(for: mode)
+        } catch {
+            cameraNote = "The review came without the guide: \(error)."
+        }
         let box = ImageBox(image)
         let longEdge = profile.imageLongEdge
         request = Task {
@@ -294,7 +301,8 @@ final class PhotoReviewModel: ObservableObject {
             }
             let jpeg = await Task.detached { FrameAnalyser.jpeg(box.image, longEdge: longEdge, quality: 0.8) }.value
             let input = PhotoReviewInput(fileKind: file.kind, exif: exif, mode: mode, readings: r, rawFrames: frames,
-                                         controls: controls, connectedBody: connected, preferences: preferences, picture: jpeg)
+                                         controls: controls, connectedBody: connected, preferences: preferences, picture: jpeg,
+                                         guide: guide)
             var outcome = await PhotoReviewer.ask(input, model: model, client: client, timeout: Self.timeout)
             var attempt = 1
             // A server or connection problem: ask again quietly until a good

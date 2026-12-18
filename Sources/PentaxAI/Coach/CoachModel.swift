@@ -176,7 +176,7 @@ final class CoachModel: ObservableObject {
         let (r, sig) = result
         readings = r
         signature = sig
-        warnings = CoachWarnings.make(r, mode: mode)
+        warnings = CoachWarnings.make(r, mode: mode, studioLight: studioLight)
         let now = Date()
         if !isAsking, now.timeIntervalSince(lastSettingsRead) >= Self.settingsRefresh {
             lastSettingsRead = now
@@ -224,6 +224,13 @@ final class CoachModel: ObservableObject {
         let mode = self.mode
         let preferences = self.preferences
         let recent = (session?.entries ?? []).suffix(3).reversed().map(\.tip.tip)
+        // Read again for every tip, so an edit to the guide counts at once.
+        var guide: CoachGuide?
+        do {
+            guide = try CoachGuideLibrary.app.guide(for: mode)
+        } catch {
+            note = "The tip came without the guide: \(error)."
+        }
         let box = ImageBox(image)
         let longEdge = profile.imageLongEdge
         request = Task {
@@ -232,7 +239,7 @@ final class CoachModel: ObservableObject {
             let frameJPEG = await Task.detached { FrameAnalyser.jpeg(box.image, longEdge: longEdge, quality: 0.75) }.value
             let input = CoachInput(body: body, mode: mode, readings: r, settings: Self.coachSettings(snapshot),
                                    controls: Self.controls(of: link), recentTips: Array(recent),
-                                   preferences: preferences, frame: frameJPEG)
+                                   preferences: preferences, frame: frameJPEG, guide: guide)
             let outcome = await CoachTipper.ask(input, model: model, client: client, timeout: AIClient.quickTimeout)
             guard requestID == id, !Task.isCancelled else { return }
             switch outcome {
@@ -291,6 +298,12 @@ final class CoachModel: ObservableObject {
             out.append(control)
         }
         return out
+    }
+
+    /// How the studio is lit, from the camera's exposure mode; nil outside Studio.
+    var studioLight: StudioLight? {
+        guard mode == .studio else { return nil }
+        return StudioLight.from(settings: Self.coachSettings(ManualHelperModel.snapshot(of: link, body: body ?? "")))
     }
 
     /// The settings as one string, so the scheduler sees a change on the camera.

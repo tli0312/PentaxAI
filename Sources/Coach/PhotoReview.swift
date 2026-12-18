@@ -22,9 +22,14 @@ public struct PhotoReviewInput: Sendable {
     public var preferences: String
     /// The photo as a small JPEG, or nil to send none.
     public var picture: Data?
+    /// The guide for this kind of photography, as sent for Photo Review,
+    /// and its label. Nil when this kind has none.
+    public var guide: String?
+    public var guideLabel: String?
 
     public init(fileKind: String, exif: PhotoExif, mode: ShootingMode, readings: LiveReadings, rawFrames: Int = 0,
-                controls: [CoachControl] = [], connectedBody: String? = nil, preferences: String = "", picture: Data? = nil) {
+                controls: [CoachControl] = [], connectedBody: String? = nil, preferences: String = "", picture: Data? = nil,
+                guide: CoachGuide? = nil) {
         self.fileKind = fileKind
         self.exif = exif
         self.mode = mode
@@ -34,9 +39,18 @@ public struct PhotoReviewInput: Sendable {
         self.connectedBody = connectedBody
         self.preferences = preferences
         self.picture = picture
+        self.guide = guide.map { $0.text(for: .photoReview) }
+        self.guideLabel = guide?.label
     }
 
     public var isPixelShift: Bool { rawFrames >= 2 }
+
+    /// How a studio photo was lit, from its file; nil outside Studio.
+    public var studioLight: StudioLight? { mode == .studio ? StudioLight.from(exif: exif) : nil }
+
+    /// The settings a tip may suggest: all five, but no exposure
+    /// compensation or ISO for a studio photo lit by flash.
+    public var settingKeys: [CoachControl.Key] { studioLight?.settingKeys ?? CoachControl.Key.allCases }
 }
 
 /// One tip for the next shot, as shown. A setting the model suggests is
@@ -93,9 +107,11 @@ public struct PhotoReview: Sendable, Equatable, Codable {
     public var sawPicture: Bool
     /// True when the connected camera's lists were sent, so Apply could be offered.
     public var cameraConnected: Bool
+    /// The guide sent with it, such as "Studio guide, built in".
+    public var guide: String?
 
     public init(at: Date = Date(), mode: ShootingMode, summary: String, suggestions: [PhotoSuggestion], model: String,
-                seconds: Double, sawPicture: Bool, cameraConnected: Bool) {
+                seconds: Double, sawPicture: Bool, cameraConnected: Bool, guide: String? = nil) {
         self.at = at
         self.mode = mode
         self.summary = summary
@@ -104,6 +120,7 @@ public struct PhotoReview: Sendable, Equatable, Codable {
         self.seconds = seconds
         self.sawPicture = sawPicture
         self.cameraConnected = cameraConnected
+        self.guide = guide
     }
 }
 
@@ -140,43 +157,52 @@ public struct PhotoReviewReply: Codable, Sendable, Equatable {
     public static let maxTips = 5
 
     /// One tip in the list.
-    static let tipSchema: JSONValue = [
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["tip", "reason", "priority", "setting", "value"],
-        "properties": [
-            "tip": ["type": "string", "description": "One or two specific sentences, under 40 words."],
-            "reason": ["type": "string", "description": "What the readings, the settings or the picture show, in a few words."],
-            "priority": ["type": "string", "enum": ["exposure", "focus", "composition", "stability", "none"]],
-            "setting": ["type": "string",
-                        "enum": ["none", "Exposure compensation", "Aperture", "Shutter speed", "ISO", "White balance"]],
-            "value": ["type": "string", "description": "The new value for that setting, or empty when setting is none."],
-        ],
-    ]
+    static func tipSchema(_ keys: [CoachControl.Key]) -> JSONValue {
+        let priorityList: JSONValue = .array(CoachReply.priorities.map { JSONValue.string($0) })
+        let settingList: JSONValue = .array(CoachReply.settingNames(keys).map { JSONValue.string($0) })
+        return [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tip", "reason", "priority", "setting", "value"],
+            "properties": [
+                "tip": ["type": "string", "description": "One or two specific sentences, under 40 words."],
+                "reason": ["type": "string", "description": "What the readings, the settings or the picture show, in a few words."],
+                "priority": ["type": "string", "enum": priorityList],
+                "setting": ["type": "string", "enum": settingList],
+                "value": ["type": "string", "description": "The new value for that setting, or empty when setting is none."],
+            ],
+        ]
+    }
 
-    static let tipsSchema: JSONValue = [
-        "type": "array",
-        "description": "Up to five tips for the next shot, most important first.",
-        "items": tipSchema,
-    ]
+    public static let schema = makeSchema(settings: CoachControl.Key.allCases)
 
-    public static let schema: JSONValue = [
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["summary", "tips"],
-        "properties": [
-            "summary": ["type": "string", "description": "Two to four sentences: what works, what doesn't, and the biggest thing to change."],
-            "tips": tipsSchema,
-        ],
-    ]
+    public static func makeSchema(settings keys: [CoachControl.Key]) -> JSONValue {
+        let tips: JSONValue = [
+            "type": "array",
+            "description": "Up to five tips for the next shot, most important first.",
+            "items": tipSchema(keys),
+        ]
+        return [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["summary", "tips"],
+            "properties": [
+                "summary": ["type": "string", "description": "Two to four sentences: what works, what doesn't, and the biggest thing to change."],
+                "tips": tips,
+            ],
+        ]
+    }
 
-    public static let schemaInWords = """
+    public static let schemaInWords = makeSchemaInWords(settings: CoachControl.Key.allCases)
+
+    public static func makeSchemaInWords(settings keys: [CoachControl.Key]) -> String {
+        """
         Reply with one JSON object and nothing else, with exactly these keys: "summary" (two to four sentences) \
         and "tips" (a list of up to five objects, each with "tip" (one or two sentences), "reason" (a short sentence), \
-        "priority" ("exposure", "focus", "composition", "stability" or "none"), "setting" ("none", "Exposure \
-        compensation", "Aperture", "Shutter speed", "ISO" or "White balance") and "value" (the new value, or "" when \
-        setting is "none")).
+        "priority" (\(CoachWords.or(CoachReply.priorities))), "setting" (\(CoachWords.or(CoachReply.settingNames(keys)))) \
+        and "value" (the new value, or "" when setting is "none")).
         """
+    }
 
     /// Reads a reply: a JSON object on its own, in a ```json block, or with words around it.
     public static func decode(_ text: String) throws -> PhotoReviewReply {
@@ -191,8 +217,10 @@ public struct PhotoReviewReply: Codable, Sendable, Equatable {
 
 /// The review's prompt.
 public enum PhotoReviewPrompt {
-    /// 2: a longer summary and up to five tips.
-    public static let version = 2
+    /// 2: a longer summary and up to five tips. 3: a kind of
+    /// photography's guide goes with it (Studio's), and a studio photo lit
+    /// by flash gets no exposure compensation or ISO tips.
+    public static let version = 3
     /// Room for the fuller review, and for a model that thinks before it answers.
     public static let maxTokens = 2000
 
@@ -211,13 +239,20 @@ public enum PhotoReviewPrompt {
             there isn't, and none when nothing needs changing. Each tip: "tip" is one or two specific sentences \
             under 40 words that say what to do differently, from the photo's own settings where it's a setting, \
             such as "Use 1/250 s to freeze the runner; 1/30 s blurred the arms"; "reason" is what the readings, the \
-            settings or the picture show, in a short sentence; "priority" is exposure, focus, composition or \
-            stability. If the tip changes exposure \
+            settings or the picture show, in a short sentence; "priority" is exposure, focus, composition, \
+            stability or light (where the lights are placed). If the tip changes exposure \
             compensation, aperture, shutter speed, ISO or white balance, put that setting in "setting" and the new \
             value in "value", \(values); otherwise "setting" is "none" and "value" is "". Coach the shooting, not \
             editing afterwards. Use only numbers that are in the readings, the settings or your values. Follow the \
             photographer's own notes.
             """
+    }
+
+    /// The system text, with the guide for this kind of photography after it.
+    public static func systemText(_ input: PhotoReviewInput) -> String {
+        let base = system(cameraLists: !input.controls.isEmpty)
+        guard let guide = input.guide, !guide.isEmpty else { return base }
+        return base + "\n\n" + CoachWords.guideIntro(input.mode) + "\n\n" + guide
     }
 
     /// What the readings are measured on: a copy the size of a live view
@@ -231,6 +266,7 @@ public enum PhotoReviewPrompt {
         var text = "File: \(input.fileKind)\n"
         if let body = input.exif.body { text += "Camera: \(body)\n" }
         text += "Shooting: \(input.mode.promptText)\n"
+        if let light = input.studioLight { text += light.promptLine(liveView: false) + "\n" }
         if input.isPixelShift { text += pixelShiftNote + "\n" }
         let settings = input.exif.lines
         text += "\nSettings the photo was taken with:\n"
@@ -239,11 +275,11 @@ public enum PhotoReviewPrompt {
         text += CoachText.lines(input.readings, mode: input.mode, picture: readingsPicture).map { "- " + $0 }.joined(separator: "\n") + "\n"
         if !input.controls.isEmpty {
             text += "\nThe connected camera (\(input.connectedBody ?? "the same camera")) can be set to these for the next shot:\n"
-            text += rangeLines(input.controls).joined(separator: "\n") + "\n"
+            text += rangeLines(input.controls.filter { input.settingKeys.contains($0.key) }).joined(separator: "\n") + "\n"
         }
         let notes = input.preferences.trimmingCharacters(in: .whitespacesAndNewlines)
         if !notes.isEmpty { text += "\nThe photographer's own notes: \(notes)\n" }
-        if inWords { text += "\n" + PhotoReviewReply.schemaInWords }
+        if inWords { text += "\n" + PhotoReviewReply.makeSchemaInWords(settings: input.settingKeys) }
         return text
     }
 
@@ -260,7 +296,7 @@ public enum PhotoReviewPrompt {
         var parts: [ChatMessage.Part] = []
         if picture, let jpeg = input.picture { parts.append(.jpeg(jpeg)) }
         parts.append(.text(userText(input, inWords: inWords)))
-        return [ChatMessage(.system, system(cameraLists: !input.controls.isEmpty)), ChatMessage(.user, parts: parts)]
+        return [ChatMessage(.system, systemText(input)), ChatMessage(.user, parts: parts)]
     }
 }
 
@@ -347,7 +383,7 @@ public enum PhotoReviewer {
             let request = ChatRequest(model: model,
                                       messages: PhotoReviewPrompt.messages(input, picture: usePicture, inWords: !useSchema) + extra,
                                       temperature: 0.2, maxTokens: PhotoReviewPrompt.maxTokens,
-                                      jsonSchema: useSchema ? (name: "photo_review", schema: PhotoReviewReply.schema) : nil)
+                                      jsonSchema: useSchema ? (name: "photo_review", schema: PhotoReviewReply.makeSchema(settings: input.settingKeys)) : nil)
             let reply: ChatReply
             do {
                 reply = try await client.chat(request, timeout: timeout)
@@ -369,7 +405,8 @@ public enum PhotoReviewer {
             case .success(let checked):
                 return .review(PhotoReview(mode: input.mode, summary: checked.summary, suggestions: checked.suggestions,
                                            model: reply.model, seconds: Date().timeIntervalSince(start),
-                                           sawPicture: usePicture, cameraConnected: !input.controls.isEmpty))
+                                           sawPicture: usePicture, cameraConnected: !input.controls.isEmpty,
+                                           guide: input.guideLabel))
             case .failure(let problem):
                 lastProblem = problem.description
                 extra = [
@@ -409,6 +446,8 @@ public enum PhotoReviewer {
         }
         let tips = Array(reply.tips.prefix(PhotoReviewReply.maxTips))
         var given = CoachNumbers.find(in: PhotoReviewPrompt.userText(input, inWords: inWords))
+        // The guide's numbers count as given: the sync speed, a 3:1 ratio.
+        if let guide = input.guide { given += CoachNumbers.find(in: guide) }
         for tip in tips where !tip.noChange { given += CoachNumbers.find(in: tip.value) }
 
         var unknown: [String] = []
@@ -430,6 +469,10 @@ public enum PhotoReviewer {
         var s = PhotoSuggestion(tip: tip.tip, reason: tip.reason,
                                 priority: CoachTip.Priority(rawValue: tip.priority) ?? .fine)
         guard !tip.noChange else { return s }
+        if let key = CoachControl.Key(name: tip.setting), !input.settingKeys.contains(key) {
+            s.note = CoachWords.notUnderFlash(key)
+            return s
+        }
         switch PhotoAdvice.check(setting: tip.setting, value: tip.value, exif: input.exif) {
         case .success(let advice):
             s.setting = advice.key
