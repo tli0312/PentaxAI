@@ -9,6 +9,36 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.7
+
+- **AI Coach.** The Live View section is now called **AI Coach**, with three
+  tabs in the toolbar: **Live View** (the live view coach, as before),
+  **Photo Review** (new) and **Settings Check** (as before, now last).
+- **Photo Review.** Pick any photo in a folder on your Mac and press
+  **Review** for a line or two on the photo and up to three tips for the next
+  shot. The review uses the photo, readings worked out on your Mac from a
+  720-pixel copy of it (clipping, brightness, focus, tilt and stars, as in
+  live view), and the settings in its file (lens, focal length, exposure
+  mode, aperture, shutter speed, ISO, exposure compensation, metering, white
+  balance and flash), so a tip can say what to change, such as "Shutter
+  speed 1/250 s (was 1/30 s)".
+  - **RAW files** (PEF and DNG) are read from the JPEG preview the camera
+    puts inside them, without decoding the RAW. The page says when it falls
+    back to a full decode.
+  - **Pixel Shift files** are recognised by their four raw frames, and the
+    review allows for the tripod and still subject they need.
+  - **Apply** shows on a tip only when the photo's camera is connected; it
+    sets that one setting for the next shot, and only when you press it.
+    Otherwise the tips are advice.
+  - Each review is saved on this Mac with your thumbs up or down, so a photo
+    you open again shows its last review. **Review Again** asks for a new one.
+- **Choose where Take Picture saves.** The Live View tab shows the capture
+  folder under Take Picture, with a **Folder** menu to change it, go back to
+  the default (`Pictures/PentaxAI`) or show it in Finder. It can change while
+  live view is off. Photo Review opens this folder unless you pick another
+  one there, and after a shot a **Review** link opens the photo in Photo
+  Review.
+
 ## What's in 0.6
 
 - **Manual search by meaning runs on this Mac.** The Manual Helper no longer
@@ -296,8 +326,8 @@ placeholders.
 
 What goes to the AI server: the test's numbers, the camera's model name (or
 the nickname you gave the body in PentaxUtility) and the lens name the photo
-gives. Never a serial number, a file name, a note from the health log or a
-photo you took. By default the app only talks to addresses on your
+gives. Never a serial number, a file name or a note from the health log, and a
+photo you took only when you ask for a Photo Review of it (see below). By default the app only talks to addresses on your
 own network; a public address needs the **Allow a public address** switch.
 
 To catch mistakes before they're committed, run `scripts/install-hooks.sh`
@@ -320,9 +350,16 @@ question like any other. For a Live View Coach tip, it gets the live view
 frame (720 × 480, re-encoded so it carries no metadata), the readings, the
 camera model, the settings the app can name with the values each changeable
 one allows, the shooting mode, your notes for the coach and the last three
-tips. The coach's sessions, with their thumbnails and ratings, stay in the
-app's support folder on this Mac, and the photos you take with Take Picture
-stay in `Pictures/PentaxAI`; neither is sent anywhere. The downloader only fetches https links on
+tips. For a Photo Review, it gets
+a copy of the photo you picked (resized to the image size in your AI server
+settings and re-encoded, so it carries no metadata), the readings, the
+settings from the photo's file (not its date or file name), the shooting
+mode, your notes for the coach, whether it's a Pixel Shift file, and, when
+the photo's camera is connected, the values each changeable setting allows.
+The coach's sessions, with their thumbnails and ratings, and the saved photo
+reviews stay in the app's support folder on this Mac, and the photos you
+take with Take Picture stay in the capture folder you chose (by default
+`Pictures/PentaxAI`); none of them is sent anywhere. The downloader only fetches https links on
 Ricoh's sites.
 
 The search model comes from Hugging Face only when you press **Download**,
@@ -346,13 +383,16 @@ be searched.
 - `Sources/Reports`: each report's verdict, prompt, charts, and the check that
   the model only used numbers it was given. It reads the runs PentaxUtility
   saves; it never writes them.
-- `Sources/Coach`: the live view coach without the window: the readings from
-  a frame's pixels, the warnings, the prompt and the checks on each tip,
-  when to ask, the settings a tip may suggest, and the saved sessions.
+- `Sources/Coach`: the AI coach without the window: the readings from a
+  frame's pixels, the warnings, the prompt and the checks on each tip, when
+  to ask, the settings a tip may suggest, and the saved sessions; and for
+  Photo Review, the settings read from a photo's file, the previews and raw
+  frames found inside a RAW file, the review's prompt and checks, and the
+  saved reviews.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
-  sidebar's four sections (Live View with the Live View Coach, horizon from
-  Vision, and Settings Check; Camera Report; Manual Helper; Settings with AI
-  Server, Manuals and Thresholds).
+  sidebar's four sections (AI Coach with Live View, horizon from Vision,
+  Photo Review and Settings Check; Camera Report; Manual Helper; Settings
+  with AI Server, Manuals and Thresholds).
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, the privacy check, and
   `generate-lens-list.py`, which makes the lens list from ExifTool's.

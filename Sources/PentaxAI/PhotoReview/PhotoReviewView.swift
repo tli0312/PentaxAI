@@ -76,7 +76,8 @@ struct PhotoReviewView: View {
                     Button("Show in Finder") { model.revealFolder() }
                     Button("Refresh") { model.refresh() }
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
                 .fixedSize()
                 .help("Review photos from any folder. The capture folder is where Take Picture on the Live View tab saves.")
             }

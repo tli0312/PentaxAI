@@ -133,6 +133,20 @@ await runTest("CoachTipTests.testNumbersCanBeRoundedButNotMadeUp") { CoachTipTes
 await runTest("CoachSchedulerTests.testAutoTipsWaitForASteadyViewAndAChange") { CoachSchedulerTests().testAutoTipsWaitForASteadyViewAndAChange() }
 await runTest("CoachSchedulerTests.testWhatCountsAsAChange") { CoachSchedulerTests().testWhatCountsAsAChange() }
 await runTest("CoachSchedulerTests.testSessionsAreSavedWithTheirRatings") { try CoachSchedulerTests().testSessionsAreSavedWithTheirRatings() }
+await runTest("PhotoExifTests.testSettingsAreReadFromImageIOsKeys") { PhotoExifTests().testSettingsAreReadFromImageIOsKeys() }
+await runTest("PhotoExifTests.testValuesAreWrittenTheWayPhotographersSayThem") { PhotoExifTests().testValuesAreWrittenTheWayPhotographersSayThem() }
+await runTest("RawFileContentsTests.testPreviewsAndPixelShiftFramesAreFoundInBothByteOrders") { RawFileContentsTests().testPreviewsAndPixelShiftFramesAreFoundInBothByteOrders() }
+await runTest("RawFileContentsTests.testBrokenFilesGiveNothingAndNeverLoop") { RawFileContentsTests().testBrokenFilesGiveNothingAndNeverLoop() }
+await runTest("RawFileContentsTests.testOnlyPicturesCountAsPreviews") { RawFileContentsTests().testOnlyPicturesCountAsPreviews() }
+await runTest("RawFileContentsTests.testTheFolderListsPhotosNewestFirst") { try RawFileContentsTests().testTheFolderListsPhotosNewestFirst() }
+await runTest("PhotoAdviceTests.testAdviceIsCheckedAgainstThePhotosOwnSettings") { try PhotoAdviceTests().testAdviceIsCheckedAgainstThePhotosOwnSettings() }
+await runTest("PhotoAdviceTests.testThePromptCarriesSettingsReadingsAndRangesButNoFileName") { PhotoAdviceTests().testThePromptCarriesSettingsReadingsAndRangesButNoFileName() }
+await runTest("PhotoReviewerTests.testWithoutACameraTipsAreAdvice") { await PhotoReviewerTests().testWithoutACameraTipsAreAdvice() }
+await runTest("PhotoReviewerTests.testWithTheCameraConnectedApplyIsOfferedWhereItCanBe") { await PhotoReviewerTests().testWithTheCameraConnectedApplyIsOfferedWhereItCanBe() }
+await runTest("PhotoReviewerTests.testANumberFromNowhereGetsOneMoreTry") { await PhotoReviewerTests().testANumberFromNowhereGetsOneMoreTry() }
+await runTest("PhotoReviewerTests.testOnTheLastTryWhatPassesIsKept") { await PhotoReviewerTests().testOnTheLastTryWhatPassesIsKept() }
+await runTest("PhotoReviewerTests.testRefusalsDropThePictureAndBadRepliesMeanNoReview") { await PhotoReviewerTests().testRefusalsDropThePictureAndBadRepliesMeanNoReview() }
+await runTest("PhotoReviewerTests.testReviewsAreSavedPerPhotoWithTheirRatings") { try PhotoReviewerTests().testReviewsAreSavedPerPhotoWithTheirRatings() }
 
 let failures = TestLog.shared.failureCount
 print(failures == 0 ? "All \(TestLog.shared.testCount) tests passed" : "\(failures) checks failed")

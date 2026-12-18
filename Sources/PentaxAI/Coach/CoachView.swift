@@ -216,7 +216,8 @@ struct CoachView: View {
                 Divider()
                 Button("Show in Finder") { app.revealCaptureFolder() }
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(.borderless)
             .fixedSize()
             .disabled(!app.canChangeCaptureFolder)
             .help(app.canChangeCaptureFolder

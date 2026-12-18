@@ -73,10 +73,11 @@ public struct PhotoSuggestion: Sendable, Equatable, Codable, Identifiable {
         self.note = note
     }
 
-    /// "Shutter speed 1/250 s (was 1/30 s)".
+    /// "Shutter speed 1/250 s (was 1/30 s)", "ISO 800 (was ISO 400)".
     public var adviceText: String? {
         guard let setting, let value else { return nil }
-        return "\(setting.name) \(value)" + (was.map { " (was \($0))" } ?? "")
+        let named = value.lowercased().hasPrefix(setting.name.lowercased()) ? value : "\(setting.name) \(value)"
+        return named + (was.map { " (was \($0))" } ?? "")
     }
 }
 

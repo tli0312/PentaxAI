@@ -64,11 +64,13 @@ let package = Package(
             ]
         ),
 
-        // The live view coach without the window: readings from a frame's
-        // pixels (clipping, brightness, focus peaking, movement, stars), the
+        // The AI coach without the window: readings from a frame's pixels
+        // (clipping, brightness, focus peaking, movement, stars), the
         // warnings, the prompt and its checks, when to ask, the settings a tip
-        // may suggest, and the saved sessions. No camera or AppKit, so it is
-        // tested with made-up frames and a fake server.
+        // may suggest, and the saved sessions; and Photo Review's settings
+        // from a photo's file, the previews inside a RAW file, its prompt,
+        // checks and saved reviews. No camera or AppKit, so it is tested with
+        // made-up frames, made-up files and a fake server.
         .target(
             name: "Coach",
             dependencies: [
