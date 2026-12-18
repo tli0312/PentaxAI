@@ -296,9 +296,11 @@ final class ManualLibraryModel: ObservableObject {
         searchModel = .downloading(done: 0, total: total)
         modelDownload = Task {
             do {
-                try await store.download { [weak self] done in
+                // The download task already holds the model until it ends,
+                // so the progress updates hold it the same way.
+                try await store.download { done in
                     Task { @MainActor in
-                        guard let self, case .downloading = self.searchModel else { return }
+                        guard case .downloading = self.searchModel else { return }
                         self.searchModel = .downloading(done: done, total: total)
                     }
                 }

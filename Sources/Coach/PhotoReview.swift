@@ -224,7 +224,7 @@ public enum PhotoReviewPrompt {
         let settings = input.exif.lines
         text += "\nSettings the photo was taken with:\n"
         text += settings.isEmpty ? "- The file records none.\n" : settings.map { "- " + $0 }.joined(separator: "\n") + "\n"
-        text += "\nReadings from the photo:\n"
+        text += "\nReadings from the photo, measured on \(readingsPicture):\n"
         text += CoachText.lines(input.readings, mode: input.mode, picture: readingsPicture).map { "- " + $0 }.joined(separator: "\n") + "\n"
         if !input.controls.isEmpty {
             text += "\nThe connected camera (\(input.connectedBody ?? "the same camera")) can be set to these for the next shot:\n"
