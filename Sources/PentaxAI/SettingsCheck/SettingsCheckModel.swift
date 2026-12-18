@@ -1,11 +1,15 @@
 import AIClient
+import Coach
 import Foundation
 import ManualIndex
 import ToolKit
 
 /// The Settings Check: what you're about to shoot, the AI's review of the
 /// connected camera's settings for it, and the manual page for each change.
-/// It only reads the camera; nothing here changes a setting.
+/// A finding the camera can change over USB (exposure compensation,
+/// aperture, shutter speed, ISO, white balance) also gets an Apply button,
+/// which sends it through the live view coach's Apply path. The camera
+/// changes only when you press it.
 @MainActor
 final class SettingsCheckModel: ObservableObject {
     enum State: Equatable {
@@ -23,15 +27,21 @@ final class SettingsCheckModel: ObservableObject {
     /// Where finding each change's manual page stands, by setting.
     @Published private(set) var pages: [CameraSetting.Key: ManualHelperModel.State] = [:]
     @Published var preview: ManualHelperModel.Preview?
+    /// The findings applied since this check.
+    @Published private(set) var applied: Set<CameraSetting.Key> = []
+    /// What the last Apply did.
+    @Published private(set) var applyNote: String?
 
     let helper: ManualHelperModel
     let settings: AISettingsStore
+    let link: CameraLink
     /// Starts each check; a newer check stops the page lookups of an older one.
     private var run = UUID()
 
-    init(helper: ManualHelperModel, settings: AISettingsStore) {
+    init(helper: ManualHelperModel, settings: AISettingsStore, link: CameraLink) {
         self.helper = helper
         self.settings = settings
+        self.link = link
     }
 
     var plan: ShootingPlan { ShootingPlan(scene: scene, details: details) }
@@ -53,6 +63,8 @@ final class SettingsCheckModel: ObservableObject {
         let id = UUID()
         run = id
         pages = [:]
+        applied = []
+        applyNote = nil
         state = .readingCamera
         Task {
             guard let camera = await helper.readCamera(for: "", always: true) else {
@@ -103,6 +115,33 @@ final class SettingsCheckModel: ObservableObject {
     /// The manual to search: the connected body's, as the library names it.
     private func manualBody(for body: String) -> String {
         helper.library.bodies.first { ManualCatalog.sameBody($0, body) } ?? body
+    }
+
+    // MARK: Apply
+
+    /// Whether Apply shows at all: only with the camera connected in Pentax
+    /// control mode.
+    var canApplyAny: Bool { link.isTethered }
+
+    /// What Apply can do for this finding, against the camera's lists now.
+    func offer(for finding: SettingsFinding) -> SettingsApply.Offer {
+        SettingsApply.offer(for: finding, controls: CoachModel.controls(of: link))
+    }
+
+    /// Apply: sends the finding's value, checked again against the camera's
+    /// lists, through the same path as Apply on a live view tip.
+    func apply(_ finding: SettingsFinding) {
+        guard link.isTethered else {
+            applyNote = "The camera isn't in Pentax control mode, so nothing was changed."
+            return
+        }
+        guard case .apply(let change) = offer(for: finding) else {
+            if case .cannot(let problem) = offer(for: finding) { applyNote = "Nothing was changed: \(problem.description)." }
+            return
+        }
+        let (sent, note) = CoachModel.send(change.key, to: change.option.value, link: link)
+        applyNote = note.map { $0 + " Press Check Again to read the camera fresh." }
+        if sent { applied.insert(finding.key) }
     }
 
     func open(_ hit: ManualHit) {

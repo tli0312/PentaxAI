@@ -1,10 +1,12 @@
+import Coach
 import ManualIndex
 import SwiftUI
 import ToolKit
 
 /// Pick what you're about to shoot; the AI reads the camera's settings and
 /// flags what doesn't fit, each with why and the manual page that shows how
-/// to change it. Only reads: you change the settings on the camera.
+/// to change it. A finding the camera can change over USB gets an Apply
+/// button while the camera is connected; nothing changes until you press it.
 struct SettingsCheckView: View {
     @ObservedObject var model: SettingsCheckModel
     @ObservedObject var link: CameraLink
@@ -40,7 +42,7 @@ struct SettingsCheckView: View {
             // Live View Coach, where a wrapping paragraph in the header once
             // blanked the window.
             Text("Settings Check").font(.title2.weight(.semibold))
-                .help("Pick what you're about to shoot. The AI reads your camera's settings and flags what doesn't fit, with the manual page that shows how to change each one. It only reads; you change the settings on the camera.")
+                .help("Pick what you're about to shoot. The AI reads your camera's settings and flags what doesn't fit, with the manual page that shows how to change each one. Exposure compensation, aperture, shutter speed, ISO and white balance get an Apply button while the camera is connected; the camera changes only when you press it.")
             // Two rows of five, lined up with the shooting types on Live View
             // and Photo Review.
             VStack(alignment: .leading, spacing: 6) {
@@ -89,7 +91,7 @@ struct SettingsCheckView: View {
             return link.hasCamera ? "The camera isn't in Pentax control mode yet."
                 : "No camera connected. Connect it over USB in Pentax control mode."
         }
-        return "\(body) connected. Its settings are read when you press \(buttonTitle); nothing on the camera is changed."
+        return "\(body) connected. Its settings are read when you press \(buttonTitle); nothing on the camera changes unless you press Apply on a finding."
     }
 
     @ViewBuilder
@@ -111,7 +113,13 @@ struct SettingsCheckView: View {
                               settings: camera.settings, open: true)
             }
         case .checked(let result):
-            ResultView(result: result, pages: model.pages, open: model.open)
+            ResultView(result: result, pages: model.pages, open: model.open,
+                       offer: { model.canApplyAny ? model.offer(for: $0) : nil },
+                       applied: model.applied, apply: model.apply)
+            if let note = model.applyNote {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
@@ -122,6 +130,10 @@ private struct ResultView: View {
     let result: SettingsCheckResult
     let pages: [CameraSetting.Key: ManualHelperModel.State]
     let open: (ManualHit) -> Void
+    /// Nil while the camera isn't connected: then no Apply shows.
+    let offer: (SettingsFinding) -> SettingsApply.Offer?
+    let applied: Set<CameraSetting.Key>
+    let apply: (SettingsFinding) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -136,7 +148,8 @@ private struct ResultView: View {
                 .foregroundStyle(result.findings.isEmpty ? Color.green : Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(result.findings) { finding in
-                FindingCard(finding: finding, page: pages[finding.key], open: open)
+                FindingCard(finding: finding, page: pages[finding.key], open: open, offer: offer(finding),
+                            applied: applied.contains(finding.key), apply: { apply(finding) })
             }
             if let leftOut = result.leftOut {
                 Text("Part of the review was left out: \(leftOut).")
@@ -162,11 +175,15 @@ private struct ResultView: View {
     }
 }
 
-/// One setting to change: now and what to set, why, and the manual's steps.
+/// One setting to change: now and what to set, why, Apply where the camera
+/// can take it over USB, and the manual's steps.
 private struct FindingCard: View {
     let finding: SettingsFinding
     let page: ManualHelperModel.State?
     let open: (ManualHit) -> Void
+    let offer: SettingsApply.Offer?
+    let applied: Bool
+    let apply: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -194,11 +211,39 @@ private struct FindingCard: View {
             if !finding.why.isEmpty {
                 Text(finding.why).fixedSize(horizontal: false, vertical: true)
             }
+            applyRow
             manual
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
+    }
+
+    /// Apply for the five settings the camera takes over USB, while it's
+    /// connected. The rest show only the manual's steps.
+    @ViewBuilder
+    private var applyRow: some View {
+        switch offer {
+        case .apply(let change)?:
+            if applied {
+                Label("Applied \(change.title)", systemImage: "checkmark").font(.callout).foregroundStyle(.secondary)
+            } else {
+                Button("Apply \(change.title)") { apply() }
+                    .help("Sends \(change.title) to the camera. Nothing else changes.")
+            }
+        case .cannot(let problem)?:
+            if applied {
+                Label("Applied", systemImage: "checkmark").font(.callout).foregroundStyle(.secondary)
+            } else if case .sameAsNow = problem {
+                Text("The camera already has this value.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Can't apply from the Mac: \(problem.description). The manual's steps are below.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .manualOnly?, nil:
+            EmptyView()
+        }
     }
 
     @ViewBuilder

@@ -41,6 +41,9 @@ final class PhotoReviewModel: ObservableObject {
     @Published private(set) var exif: PhotoExif?
     @Published private(set) var readings: LiveReadings?
     @Published private(set) var warnings: [CoachWarning] = []
+    /// The pre-filter's badges (sharpness against nearby photos, eyes),
+    /// worked out on the Mac before any AI call.
+    @Published private(set) var badges: [PreFilterBadge] = []
     @Published private(set) var rawFrames = 0
     /// Where the picture came from, such as the camera's preview inside a PEF.
     @Published private(set) var previewNote: String?
@@ -72,6 +75,9 @@ final class PhotoReviewModel: ObservableObject {
     }
 
     private var file: PhotoFile?
+    /// Sharpness of photos already measured, so moving through a folder
+    /// doesn't measure the same photo twice.
+    private var measured: [URL: MeasuredPhoto] = [:]
     private var loadTask: Task<Void, Never>?
     private var request: Task<Void, Never>?
     private var requestID = UUID()
@@ -198,6 +204,7 @@ final class PhotoReviewModel: ObservableObject {
         exif = nil
         readings = nil
         warnings = []
+        badges = []
         rawFrames = 0
         previewNote = nil
         loadProblem = nil
@@ -230,24 +237,67 @@ final class PhotoReviewModel: ObservableObject {
         }
     }
 
+    /// What the clipping was measured on, for its label.
+    var clippingSource: ClippingSource {
+        (file?.isRaw ?? false) ? .rawPreview : .jpegPhoto
+    }
+
     /// Readings from a copy the size of a live view frame, so the coach's
-    /// limits mean the same here.
+    /// limits mean the same here; the eyes from the bigger preview; then the
+    /// sharpness against photos of the same scene taken just before and after.
     private func analyse() {
         guard let image = preview else { return }
         let box = ImageBox(image)
         let mode = self.mode
         let tilt = mode == .general || mode == .landscape || mode == .astro
         let stars = mode == .astro
+        let eyes = EyeCheck.checks(mode)
         let url = selection
+        let nearby = url.map { PhotoSharpness.nearby(photos, around: $0) } ?? []
         Task {
-            let result = await Task.detached(priority: .userInitiated) { () -> LiveReadings? in
+            let result = await Task.detached(priority: .userInitiated) { () -> FrameAnalyser.Result? in
                 guard let small = PhotoLoader.scaled(box.image, longEdge: PhotoReviewPrompt.readingsEdge) else { return nil }
-                return FrameAnalyser.analyse(small, previous: nil, tilt: tilt, stars: stars)?.0
+                return FrameAnalyser.analyse(small, previous: nil, tilt: tilt, stars: stars, eyes: eyes, eyesIn: box.image)
             }.value
             guard selection == url, self.mode == mode else { return }
-            readings = result
-            warnings = result.map { CoachWarnings.make($0, mode: mode) } ?? []
+            readings = result?.readings
+            warnings = result.map { CoachWarnings.make($0.readings, mode: mode) } ?? []
+            let eyesBadge = PreFilter.eyesBadge(result?.faces.map(EyeCheck.read))
+            guard let result, let score = result.readings.sharpness else {
+                badges = [eyesBadge].compactMap { $0 }
+                return
+            }
+            badges = [
+                PreFilterBadge(kind: .sharpness, tone: .info, text: "Sharpness: comparing with photos taken just before and after…",
+                               help: "Measured on your Mac against photos of the same scene taken within a few minutes."),
+                eyesBadge,
+            ].compactMap { $0 }
+            var others: [(score: Double, signature: FrameSignature)] = []
+            for photo in nearby {
+                guard let m = await measure(photo) else { continue }
+                guard selection == url, self.mode == mode else { return }
+                if let s = m.score { others.append((s, m.signature)) }
+            }
+            guard selection == url, self.mode == mode else { return }
+            let verdict = PhotoSharpness.judge(score: score, signature: result.signature, nearby: others)
+            badges = [PreFilter.sharpnessBadge(verdict, compared: .nearbyPhotos), eyesBadge].compactMap { $0 }
         }
+    }
+
+    /// One nearby photo's sharpness, measured the same way as the photo on
+    /// screen: its preview at `previewEdge`, then a `readingsEdge` copy.
+    private func measure(_ photo: PhotoFile) async -> MeasuredPhoto? {
+        if let m = measured[photo.url], m.modified == photo.modified { return m }
+        let url = photo.url
+        let edge = Self.previewEdge
+        let m = await Task.detached(priority: .utility) { () -> MeasuredPhoto? in
+            guard case .success(let loaded) = PhotoLoader.load(url, longEdge: edge),
+                  let small = PhotoLoader.scaled(loaded.image, longEdge: PhotoReviewPrompt.readingsEdge),
+                  let result = FrameAnalyser.analyse(small, previous: nil, tilt: false, stars: false) else { return nil }
+            return MeasuredPhoto(modified: loaded.file.modified, score: result.readings.sharpness, signature: result.signature)
+        }.value
+        if let m { measured[url] = m }
+        return m
     }
 
     // MARK: Review
@@ -397,6 +447,13 @@ final class PhotoReviewModel: ObservableObject {
         try? FileManager.default.createDirectory(at: store.folder, withIntermediateDirectories: true)
         NSWorkspace.shared.activateFileViewerSelecting([store.folder])
     }
+}
+
+/// A nearby photo's sharpness, kept while the app runs.
+struct MeasuredPhoto: Sendable {
+    var modified: Date
+    var score: Double?
+    var signature: FrameSignature
 }
 
 /// Opening photos off the main thread with ImageIO: the settings from the

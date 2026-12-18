@@ -9,6 +9,47 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.10
+
+- **Quick checks on the Mac before anything goes to the AI.** Live View and
+  Photo Review now show a row of badges under the picture, worked out on
+  the Mac with the AI server on or off. Nothing changes on the AI server,
+  and no model runs on the Mac.
+  - **Same view, no new call.** With **Auto tips** on, the coach asks the AI
+    only when something changed since the last tip: the frame itself (its
+    brightness in 32 × 24 blocks), the readings, the settings or the photo
+    type. While nothing has, a badge says "Same view as the last tip: no new
+    AI call". **Coach Now** (the button that was **Coach**) always asks.
+  - **Sharpness against its neighbours.** Live view frames are small JPEGs,
+    so a fixed threshold would mean little. The app scores the fine detail
+    in the sharpest parts of each frame and compares it with the last few
+    seconds of the same scene: "Sharp", "A little soft: 62% of the detail of
+    the sharpest recent frames" or "Soft". Turning to a new scene starts the
+    comparison again. Photo Review compares a photo with photos of the same
+    scene taken up to 3 places and 10 minutes either side of it, all
+    measured the same way, as a culling aid.
+  - **Clipping says what it was measured on.** Highlight and shadow
+    warnings now end with "(in the live view JPEG)", "(in the JPEG)" or
+    "(in the JPEG preview; the RAW keeps more)", with a note under the
+    readings. The AI still gets the warnings as before.
+  - **Closed eyes.** In General, Portrait, Sports, Street, B&W and Studio,
+    the app finds faces with Apple's face landmarks (the request's revision
+    is pinned, so a macOS update can't quietly change it) and measures each
+    eye's height against its width: "Eyes open", "Eyes look closed" or "1 of
+    3 faces". It works best on faces looking at the camera; small and
+    turned faces aren't judged. `PENTAXAI_FACE_SAMPLES=/path/to/faces swift
+    run PentaxAITests` checks it on your own photos, kept in `open` and
+    `closed` folders there; the photos never go in the repository.
+- **Apply on Settings Check.** With the camera connected, each finding the
+  camera can change over USB (exposure compensation, aperture, shutter
+  speed, ISO and white balance) has an **Apply** button that sends it
+  through the same path as the live view coach's Apply, checked against the
+  camera's own list. When the camera's mode doesn't let it change (aperture
+  in Av is set on the dial, for example) or the value isn't on its list,
+  the card says so and keeps the manual's steps. Drive, AF area and the
+  other findings keep their manual steps as before. Press **Check Again**
+  after applying to read the camera fresh.
+
 ## What's in 0.9
 
 - **A guide for every kind of photography.** General, Landscape, Astro,
@@ -373,7 +414,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 154 tests passed`. The app lands in
+   The tests end with `All 164 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **Settings > AI Server**, choose
@@ -465,7 +506,10 @@ be searched.
   Photo Review, the settings read from a photo's file, the previews and raw
   frames found inside a RAW file, the review's prompt and checks, and the
   saved reviews; and the guides for each kind of photography, with how a
-  studio is lit.
+  studio is lit; and the pre-filter (`PreFilter.swift`: sharpness, eyes,
+  the badges and what clipping was measured on, with `FaceEyesDetector` on
+  Vision) and which Settings Check findings Apply can send
+  (`SettingsApply.swift`).
 - `Resources/Guides`: the coach's guide for each kind of photography, plain
   text that `scripts/build-app.sh` copies into the app.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,

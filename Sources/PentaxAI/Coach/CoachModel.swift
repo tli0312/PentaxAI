@@ -9,9 +9,11 @@ import PTPKit
 import ToolKit
 import Vision
 
-/// The live view coach: shows live view, works out the readings a few times
-/// a second, and asks the quick model for one tip when you press Coach or,
-/// with auto tips on, when the view has been steady and something changed.
+/// The live view coach: shows live view, works out the readings and the
+/// pre-filter's badges (sharpness against recent frames, eyes, whether the
+/// view changed) a few times a second, and asks the quick model for one tip
+/// when you press Coach Now or, with auto tips on, when the view has been
+/// steady and something changed.
 /// The camera's settings change only when you press Apply on a tip or pick
 /// a value in the exposure controls under live view, focus moves only on the
 /// focus buttons, and the shutter fires only on Take Picture.
@@ -27,6 +29,8 @@ final class CoachModel: ObservableObject {
     @Published private(set) var frame: CGImage?
     @Published private(set) var readings: LiveReadings?
     @Published private(set) var warnings: [CoachWarning] = []
+    /// The pre-filter's badges under the picture, worked out on the Mac.
+    @Published private(set) var badges: [PreFilterBadge] = []
     @Published private(set) var framesPerSecond: Double = 0
     @Published private(set) var tipState: TipState = .idle
     /// Said when a tip was dropped because the view moved while it was on its way.
@@ -77,6 +81,7 @@ final class CoachModel: ObservableObject {
     }
 
     private var scheduler = CoachScheduler()
+    private var sharpness = SharpnessTracker()
     private var analysing = false
     private var lastAnalysis = Date.distantPast
     private var signature: FrameSignature?
@@ -126,6 +131,7 @@ final class CoachModel: ObservableObject {
         }
         note = nil
         scheduler.reset()
+        sharpness.reset()
         signature = nil
         // The exposure controls and white balance, so the first tip has them.
         link.readSettings(properties: CameraSnapshot.propertyCodes)
@@ -140,9 +146,11 @@ final class CoachModel: ObservableObject {
         frame = nil
         readings = nil
         warnings = []
+        badges = []
         framesPerSecond = 0
         frameTimes = []
         signature = nil
+        sharpness.reset()
         saveSession()
     }
 
@@ -164,19 +172,27 @@ final class CoachModel: ObservableObject {
         let previous = signature
         let stars = mode == .astro
         let tilt = mode == .general || mode == .landscape || mode == .astro
+        let eyes = EyeCheck.checks(mode)
         Task.detached(priority: .userInitiated) {
-            let result = FrameAnalyser.analyse(box.image, previous: previous, tilt: tilt, stars: stars)
+            let result = FrameAnalyser.analyse(box.image, previous: previous, tilt: tilt, stars: stars, eyes: eyes)
             await MainActor.run { self.analysed(result) }
         }
     }
 
-    private func analysed(_ result: (LiveReadings, FrameSignature)?) {
+    private func analysed(_ result: FrameAnalyser.Result?) {
         analysing = false
         guard let result, frame != nil else { return }
-        let (r, sig) = result
+        let r = result.readings, sig = result.signature
         readings = r
         signature = sig
         warnings = CoachWarnings.make(r, mode: mode, studioLight: studioLight)
+        let verdict = r.sharpness.map { sharpness.add($0, signature: sig) }
+        let same = scheduler.sameAsLastAsk(r, signature: sig, settings: settingsKey(), mode: mode)
+        badges = [
+            PreFilter.changeBadge(sameAsLastTip: same && !isAsking, autoTips: autoTips),
+            PreFilter.sharpnessBadge(verdict, compared: .recentFrames),
+            PreFilter.eyesBadge(result.faces.map(EyeCheck.read)),
+        ].compactMap { $0 }
         let now = Date()
         if !isAsking, now.timeIntervalSince(lastSettingsRead) >= Self.settingsRefresh {
             lastSettingsRead = now
@@ -189,14 +205,15 @@ final class CoachModel: ObservableObject {
             note = "The view moved, so the tip on its way was dropped."
         }
         if autoTips, !isAsking, link.liveViewActive,
-           scheduler.shouldAsk(r, settings: settingsKey(), mode: mode, at: now) {
+           scheduler.shouldAsk(r, signature: sig, settings: settingsKey(), mode: mode, at: now) {
             ask(auto: true)
         }
     }
 
     // MARK: Tips
 
-    /// Asks for a tip now. A tip already on its way is cancelled.
+    /// Coach Now: asks for a tip now, even when the view hasn't changed since
+    /// the last one. A tip already on its way is cancelled.
     func coach() {
         ask(auto: false)
     }
@@ -208,7 +225,7 @@ final class CoachModel: ObservableObject {
         let made = settings.makeClient()
         guard case .success(let (client, profile)) = made else {
             // Readings still show; auto tips wait for the next change.
-            scheduler.asked(r, settings: settingsKey(), mode: mode, at: Date())
+            scheduler.asked(r, signature: signature, settings: settingsKey(), mode: mode, at: Date())
             if !auto {
                 var why = "No AI server is set up, so the coach shows the readings only. Add one under Settings > AI Server."
                 if case .failure(let error) = made { why = error.description }
@@ -220,7 +237,7 @@ final class CoachModel: ObservableObject {
         let id = UUID()
         requestID = id
         tipState = .asking(model: model, auto: auto)
-        scheduler.asked(r, settings: settingsKey(), mode: mode, at: Date())
+        scheduler.asked(r, signature: signature, settings: settingsKey(), mode: mode, at: Date())
         let mode = self.mode
         let preferences = self.preferences
         let recent = (session?.entries ?? []).suffix(3).reversed().map(\.tip.tip)
@@ -479,15 +496,27 @@ struct ImageBox: @unchecked Sendable {
 }
 
 /// The CoreGraphics and Vision half of the readings: the frame's RGBA bytes,
-/// the horizon, and JPEGs for the model and the history. The counting is in
-/// the Coach module, where the tests cover it.
+/// the horizon, the faces' eyes, and JPEGs for the model and the history.
+/// The counting is in the Coach module, where the tests cover it.
 enum FrameAnalyser {
-    static func analyse(_ image: CGImage, previous: FrameSignature?, tilt: Bool, stars: Bool) -> (LiveReadings, FrameSignature)? {
+    struct Result: Sendable {
+        var readings: LiveReadings
+        var signature: FrameSignature
+        /// Nil when the eyes weren't looked for.
+        var faces: [FaceEyes]?
+    }
+
+    /// `eyes` looks for faces in `image`; `eyesIn` looks in that picture
+    /// instead, such as a photo's bigger preview.
+    static func analyse(_ image: CGImage, previous: FrameSignature?, tilt: Bool, stars: Bool, eyes: Bool = false,
+                        eyesIn: CGImage? = nil) -> Result? {
         let width = image.width, height = image.height
         // Live view frames are 720 × 480; refuse anything absurd.
         guard width > 2, height > 2, width * height <= 4_000_000, let rgba = rgbaBytes(image) else { return nil }
-        return LiveAnalysis.analyse(rgba: rgba, width: width, height: height, previous: previous,
-                                    tiltDegrees: tilt ? horizon(image) : nil, stars: stars)
+        let (readings, signature) = LiveAnalysis.analyse(rgba: rgba, width: width, height: height, previous: previous,
+                                                         tiltDegrees: tilt ? horizon(image) : nil, stars: stars)
+        return Result(readings: readings, signature: signature,
+                      faces: eyes ? FaceEyesDetector.detect(eyesIn ?? image) : nil)
     }
 
     /// Degrees, positive when the right side of the horizon is lower. Vision

@@ -161,6 +161,17 @@ await runTest("PhotoReviewerTests.testServerProblemsAreAskedAgainButSetupProblem
 await runTest("PhotoReviewerTests.testTheNewKindsOfPhotographyReachThePrompt") { PhotoReviewerTests().testTheNewKindsOfPhotographyReachThePrompt() }
 await runTest("PhotoReviewerTests.testReviewsAreSavedPerPhotoWithTheirRatings") { try PhotoReviewerTests().testReviewsAreSavedPerPhotoWithTheirRatings() }
 
+await runTest("PreFilterTests.testSharpnessDropsWhenTheFrameIsBlurred") { PreFilterTests().testSharpnessDropsWhenTheFrameIsBlurred() }
+await runTest("PreFilterTests.testSharpnessIsJudgedAgainstRecentFramesOfTheSameScene") { PreFilterTests().testSharpnessIsJudgedAgainstRecentFramesOfTheSameScene() }
+await runTest("PreFilterTests.testTheSameViewMakesNoNewAutomaticCall") { PreFilterTests().testTheSameViewMakesNoNewAutomaticCall() }
+await runTest("PreFilterTests.testEyesAreJudgedFromTheShapeOfTheLandmarks") { PreFilterTests().testEyesAreJudgedFromTheShapeOfTheLandmarks() }
+await runTest("PreFilterTests.testTheFaceLandmarksRequestIsPinned") { PreFilterTests().testTheFaceLandmarksRequestIsPinned() }
+await runTest("PreFilterTests.testSampleFacesIfGiven") { PreFilterTests().testSampleFacesIfGiven() }
+await runTest("PreFilterTests.testPhotoReviewComparesOnlyNearbyPhotosOfTheSameScene") { PreFilterTests().testPhotoReviewComparesOnlyNearbyPhotosOfTheSameScene() }
+await runTest("PreFilterTests.testClippingSaysWhatItWasMeasuredOnButThePromptIsUnchanged") { PreFilterTests().testClippingSaysWhatItWasMeasuredOnButThePromptIsUnchanged() }
+await runTest("SettingsApplyTests.testFindingsTheCameraCanTakeGetApply") { SettingsApplyTests().testFindingsTheCameraCanTakeGetApply() }
+await runTest("SettingsApplyTests.testOtherFindingsKeepTheirManualSteps") { SettingsApplyTests().testOtherFindingsKeepTheirManualSteps() }
+
 let failures = TestLog.shared.failureCount
 print(failures == 0 ? "All \(TestLog.shared.testCount) tests passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)
