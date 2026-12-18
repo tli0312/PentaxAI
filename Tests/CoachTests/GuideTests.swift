@@ -130,6 +130,23 @@ final class CoachGuideTests: XCTestCase {
         XCTAssertEqual(try library.guide(for: .studio)?.origin, .builtIn)
     }
 
+    func testTheGuideVersionIsInTheLabelSavedWithEachTip() {
+        let raw = "<!--\nPentaxAI portrait guide\nVersion: 3, 2027-02-01\n-->\n\n# Portrait guide\n\nThe eye first."
+        let guide = CoachGuide(mode: .portrait, origin: .yours, url: URL(fileURLWithPath: "/tmp/portrait.md"), raw: raw)
+        XCTAssertEqual(guide.version, 3)
+        XCTAssertEqual(guide.versionDate, "2027-02-01")
+        XCTAssertEqual(guide.label, "Portrait guide v3, your copy")
+        // The version line sits in the note, so it isn't sent.
+        XCTAssertEqual(guide.text(for: .liveView), "# Portrait guide\n\nThe eye first.")
+        // The label goes with the tip, which is saved beside its rating.
+        let input = CoachInput(body: "PENTAX K-1", mode: .portrait, readings: studioReadings(), settings: [],
+                               controls: [], frame: nil, guide: guide)
+        XCTAssertEqual(input.guideLabel, "Portrait guide v3, your copy")
+        XCTAssertEqual(CoachGuide.versionLine("Version: 2")?.number, 2)
+        XCTAssertNil(CoachGuide.versionLine("Version: 2")?.date)
+        XCTAssertNil(CoachGuide.versionLine("# No version here"))
+    }
+
     func testATooLargeGuideIsNotSent() throws {
         let folder = tempFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -145,6 +162,8 @@ final class CoachGuideTests: XCTestCase {
                 XCTFail("No guide ships for \(mode.name)")
                 continue
             }
+            XCTAssertNotNil(guide.version, "\(mode.name) guide has no Version line")
+            XCTAssertTrue(guide.label.contains(" v"), guide.label)
             let live = guide.text(for: .liveView)
             let photo = guide.text(for: .photoReview)
             XCTAssertTrue(live.count > 2000 && photo.count > 2000, "\(mode.name) guide is short")

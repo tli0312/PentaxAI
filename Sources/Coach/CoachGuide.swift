@@ -3,13 +3,18 @@ import ManualIndex
 
 /// A guide for one kind of photography: a plain text file that teaches the
 /// AI coach what a photographer of that kind looks for. It goes with every
-/// tip and review for that kind. Only Studio has one for now; another kind
-/// gets one by adding a file named after it, such as "portrait.md".
+/// tip and review for that kind. Each kind has its own file, named after it,
+/// such as "portrait.md".
 ///
 /// The file is Markdown. Text between <!-- and --> is a note for whoever
 /// edits it and is never sent. A section headed "# Live View" goes only with
 /// live view tips, one headed "# Photo Review" only with photo reviews, and
 /// every other section with both.
+///
+/// A line "Version: 2, 2027-01-15" inside the note at the top numbers the
+/// file. The number goes into the guide's label, which is saved with every
+/// tip and review next to your rating, so a new version of a guide can later
+/// be judged against how its tips were rated.
 public struct CoachGuide: Sendable, Equatable {
     public enum Use: Sendable { case liveView, photoReview }
 
@@ -35,8 +40,33 @@ public struct CoachGuide: Sendable, Equatable {
         self.raw = raw
     }
 
-    /// "Studio guide, built in", for the screen and saved tips.
-    public var label: String { "\(mode.name) guide, \(origin.rawValue)" }
+    /// "Studio guide v2, built in", for the screen and saved tips and reviews.
+    /// Without a version line, "Studio guide, built in".
+    public var label: String {
+        let number = version.map { " v\($0)" } ?? ""
+        return "\(mode.name) guide\(number), \(origin.rawValue)"
+    }
+
+    /// The file's version number, from its "Version:" line.
+    public var version: Int? { Self.versionLine(raw)?.number }
+
+    /// The date on its "Version:" line, as written, such as "2027-01-15".
+    public var versionDate: String? { Self.versionLine(raw)?.date }
+
+    /// Reads "Version: 2, 2027-01-15" (the date is optional) from the first
+    /// line that starts with "Version:".
+    public static func versionLine(_ raw: String) -> (number: Int, date: String?)? {
+        for line in raw.components(separatedBy: .newlines) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard t.lowercased().hasPrefix("version:") else { continue }
+            let rest = t.dropFirst("version:".count)
+            let parts = rest.split(separator: ",", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard let first = parts.first, let number = Int(first) else { return nil }
+            let date = parts.count > 1 && !parts[1].isEmpty ? parts[1] : nil
+            return (number: number, date: date)
+        }
+        return nil
+    }
 
     /// The text sent for one use: the notes left out, and the other use's section.
     public func text(for use: Use) -> String {

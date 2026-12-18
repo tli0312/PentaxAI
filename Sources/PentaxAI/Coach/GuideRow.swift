@@ -49,7 +49,9 @@ struct GuideRow: View {
         if library.hasGuide(for: mode) {
             HStack(spacing: 8) {
                 Image(systemName: "text.book.closed").foregroundStyle(.secondary)
-                Text(library.hasYourCopy(for: mode) ? "\(mode.name) guide: your copy" : "\(mode.name) guide: built in")
+                // The label carries the file's version, such as "Studio guide v1, built in".
+                Text((try? library.guide(for: mode))?.label
+                     ?? (library.hasYourCopy(for: mode) ? "\(mode.name) guide, your copy" : "\(mode.name) guide, built in"))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     .help("The coach gets this guide with every \(mode.name) tip and review. Edits count from the next one on.")
                 Button("Edit Guide") { edit(library) }

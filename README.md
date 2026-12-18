@@ -9,6 +9,27 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.9
+
+- **A guide for every kind of photography.** General, Landscape, Astro,
+  Macro, Portrait, Sports, Street, B&W and Wildlife now each have a guide
+  like Studio's, in `Resources/Guides`, sent with every tip and review of
+  that kind. Each one says what a photographer of that kind looks for and in
+  what order (Astro: focus on the stars first, a black sky and clipped stars
+  are normal; Sports: shutter speed and tracking focus first; Street: the
+  moment before technique; B&W: tone and contrast, never white balance), the
+  settings that matter, what Live View should and shouldn't coach, and a few
+  example tips and reviews. **Edit Guide** and **Use Built-in** work for
+  every kind.
+- **Guides have version numbers.** The note at the top of each guide has a
+  line such as `Version: 1, 2026-12-18`. The version shows beside **Edit
+  Guide** and in each tip's and review's footer ("Studio guide v1, built
+  in"), and is saved with every tip and review next to your thumbs up or
+  down. When a guide is improved, raise its version, and the saved ratings
+  show how each version did. Your edited copy in
+  `~/Library/Application Support/PentaxAI/Guides` is used without
+  rebuilding the app.
+
 ## What's in 0.8
 
 - **A studio guide for the coach.** When Studio is picked, Live View and
@@ -352,7 +373,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 153 tests passed`. The app lands in
+   The tests end with `All 154 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **Settings > AI Server**, choose

@@ -140,6 +140,7 @@ await runTest("PhotoExifTests.testValuesAreWrittenTheWayPhotographersSayThem") {
 await runTest("RawFileContentsTests.testPreviewsAndPixelShiftFramesAreFoundInBothByteOrders") { RawFileContentsTests().testPreviewsAndPixelShiftFramesAreFoundInBothByteOrders() }
 await runTest("CoachGuideTests.testTheGuideIsSplitBetweenLiveViewAndPhotoReview") { CoachGuideTests().testTheGuideIsSplitBetweenLiveViewAndPhotoReview() }
 await runTest("CoachGuideTests.testYourCopyWinsOverTheBuiltInOne") { try CoachGuideTests().testYourCopyWinsOverTheBuiltInOne() }
+await runTest("CoachGuideTests.testTheGuideVersionIsInTheLabelSavedWithEachTip") { CoachGuideTests().testTheGuideVersionIsInTheLabelSavedWithEachTip() }
 await runTest("CoachGuideTests.testATooLargeGuideIsNotSent") { try CoachGuideTests().testATooLargeGuideIsNotSent() }
 await runTest("CoachGuideTests.testEveryKindShipsAGuideThatFitsBothUses") { try CoachGuideTests().testEveryKindShipsAGuideThatFitsBothUses() }
 await runTest("CoachGuideTests.testStudioLightIsReadFromTheCameraAndTheFile") { CoachGuideTests().testStudioLightIsReadFromTheCameraAndTheFile() }

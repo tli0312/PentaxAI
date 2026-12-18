@@ -1,5 +1,6 @@
 <!--
 PentaxAI studio guide
+Version: 1, 2026-12-18
 
 This file teaches the AI coach about studio photography. It goes to the AI
 server with every Studio tip in Live View and every Studio review in Photo
@@ -16,6 +17,10 @@ To change it, choose Edit Guide under Studio in the app. Your copy is kept in
 of the one built into the app, from the next tip or review on. Use Built-in
 puts the app's own copy back. Numbers written here count as given, so the
 coach may repeat them (such as 1/200 s or 3:1).
+
+When you change it, raise the version number and the date on the Version
+line. The version is saved with every tip and review beside your thumbs up
+or down, so a new version can be judged against the ratings of the old one.
 -->
 
 # Studio guide: how a studio photographer thinks
