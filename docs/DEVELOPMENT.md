@@ -60,3 +60,23 @@ Camera manuals go in the `Manuals/` folder in this project and are never committ
 ## The coach's guides
 
 `Resources/Guides` holds one plain-text guide per kind of photography. Each starts with a note that has a line such as `Version: 1, 2026-12-18`. When you improve a guide, raise its version: the version is saved with every tip and review next to the user's thumbs up or down, so the ratings show how each version did.
+
+## Making a beta release
+
+The Releases page offers two DMGs: one for Apple silicon and a universal one that also runs on Intel Macs. The universal build needs full Xcode from the Mac App Store (the Command Line Tools can't build for two architectures); `scripts/build-app.sh` uses `/Applications/Xcode.app` for it without changing `xcode-select`.
+
+1. Set the version in `Resources/Info.plist` (`CFBundleShortVersionString`, and raise `CFBundleVersion`), add it to `CHANGELOG.md`, and write `docs/release-notes-<version>-beta.md`.
+2. Build both DMGs. The script opens each one when it's made and checks the app's architectures:
+   ```sh
+   bash scripts/make-dmg.sh both
+   ```
+   This makes `build/PentaxAI-<version>-beta.dmg` (`arm64`) and `build/PentaxAI-<version>-beta-universal.dmg` (`x86_64 arm64`). To check one yourself, `lipo -archs build/PentaxAI.app/Contents/MacOS/PentaxAI` shows the last build's architectures.
+3. Make a pre-release on GitHub with both files, either on the Releases page (**Draft a new release**, tag `v<version>-beta`, tick **Set as a pre-release**) or with the `gh` command line:
+   ```sh
+   gh release create v<version>-beta --prerelease --target main \
+       --title "PentaxAI <version> beta" \
+       --notes-file docs/release-notes-<version>-beta.md \
+       build/PentaxAI-<version>-beta.dmg build/PentaxAI-<version>-beta-universal.dmg
+   ```
+
+Nobody has tried the universal build on an Intel Mac yet, so its release note asks Intel users to report back.

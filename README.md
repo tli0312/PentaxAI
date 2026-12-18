@@ -4,7 +4,7 @@
 
 It works with an AI server you choose, on your own network or elsewhere: any OpenAI-compatible server, such as LiteLLM, Ollama or LM Studio. The camera side is the engine from [PentaxUtility](https://github.com/tli0312/PentaxUtility), over a USB cable.
 
-macOS 14 Sonoma or later · Apple silicon · build it from source · free and open source (GPLv3)
+macOS 14 Sonoma or later · Apple silicon, with a universal beta for Intel Macs · beta DMG or build it from source · free and open source (GPLv3)
 
 ![The AI Coach's Live View on a K-1 in Portrait, with the live view, the readings beside it, the sharpness badge, the focus buttons and the exposure menus](docs/screenshots/ai-coach-live-view.png)
 
@@ -43,10 +43,18 @@ You need PentaxUtility's source to build PentaxAI, and the app itself if you wan
 
 ### What you need
 
-- A Mac with Apple silicon and macOS 14 Sonoma or later.
-- The Xcode Command Line Tools (or full Xcode). If `swift --version` doesn't print a version, install them with `xcode-select --install`. Xcode itself is never needed.
+- A Mac with macOS 14 Sonoma or later. PentaxAI is made for Apple silicon; the universal beta also runs on Intel Macs, but it hasn't been tested on one yet.
+- To build it yourself, the Xcode Command Line Tools (or full Xcode). If `swift --version` doesn't print a version, install them with `xcode-select --install`. Full Xcode is needed only for the universal build.
 - An OpenAI-compatible AI server with a chat model that can read pictures. A second, slower model for in-depth explanations is optional.
 - For the coach and Settings Check, a Pentax camera on a USB data cable, set up as for PentaxUtility: USB connection mode **PTP**, and Image Capture set to open no application when the camera connects. See [Connect the camera](https://github.com/tli0312/PentaxUtility#connect-the-camera) in PentaxUtility's README.
+
+### Install a beta
+
+1. Download a DMG from the [Releases page](https://github.com/tli0312/PentaxAI/releases):
+   - `PentaxAI-<version>-beta.dmg` for a Mac with Apple silicon (M1 or later). Pick this one if you're not sure.
+   - `PentaxAI-<version>-beta-universal.dmg` for an Intel Mac. It runs on Apple silicon too, but it's larger, and it hasn't been tested on an Intel Mac yet.
+2. Open the DMG and drag PentaxAI to Applications.
+3. The app isn't notarized, so the first time you open it, go to System Settings > Privacy & Security and press **Open Anyway**.
 
 ### Build and run
 
@@ -189,10 +197,18 @@ Server addresses live in the app's preferences on your Mac and the API key in yo
 
 ## Build it yourself
 
-PentaxAI is built from source for now: see [Build and run](#build-and-run). `bash scripts/build-app.sh` builds `build/PentaxAI.app` (arm64, ad-hoc signed). To sign it for other Macs, set `SIGN_IDENTITY` to a Developer ID:
+See [Build and run](#build-and-run). `bash scripts/build-app.sh` builds `build/PentaxAI.app` (arm64, ad-hoc signed). `scripts/make-dmg.sh` builds the app and packages it as the DMGs on the Releases page, named after the version in `Resources/Info.plist`:
 
 ```sh
-SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" bash scripts/build-app.sh
+bash scripts/make-dmg.sh             # build/PentaxAI-<version>-beta.dmg (Apple silicon)
+bash scripts/make-dmg.sh universal   # build/PentaxAI-<version>-beta-universal.dmg (Apple silicon and Intel)
+bash scripts/make-dmg.sh both        # both, one after the other
+```
+
+The universal build needs full Xcode from the Mac App Store, not only the Command Line Tools; if Xcode is in Applications, the script uses it for that build without changing `xcode-select`. After making each DMG, the script opens it and checks that the app inside has the architectures in its name (`arm64`, or `x86_64 arm64`). `LABEL=` (empty) drops the word "beta" from the file name. To sign for other Macs, set `SIGN_IDENTITY` to a Developer ID, and `NOTARY_PROFILE` to a notarytool profile to notarize the DMG:
+
+```sh
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=yourprofile bash scripts/make-dmg.sh both
 ```
 
 To run the tests, `swift run PentaxAITests`. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how the code is laid out, how the camera engine is kept up to date, and how to edit the coach's guides.
