@@ -15,8 +15,9 @@ server is off.
   tabs in the toolbar: **Live View** (the live view coach, as before),
   **Photo Review** (new) and **Settings Check** (as before, now last).
 - **Photo Review.** Pick any photo in a folder on your Mac and press
-  **Review** for a line or two on the photo and up to three tips for the next
-  shot. The review uses the photo, readings worked out on your Mac from a
+  **Review** for a few sentences on the photo and up to five tips for the
+  next shot, from your thinking model (the quick model stands in when no
+  thinking model is chosen). The review uses the photo, readings worked out on your Mac from a
   720-pixel copy of it (clipping, brightness, focus, tilt and stars, as in
   live view), and the settings in its file (lens, focal length, exposure
   mode, aperture, shutter speed, ISO, exposure compensation, metering, white
@@ -30,8 +31,15 @@ server is off.
   - **Apply** shows on a tip only when the photo's camera is connected; it
     sets that one setting for the next shot, and only when you press it.
     Otherwise the tips are advice.
+  - When the AI server doesn't answer, is busy or sends a reply that can't
+    be used, the app asks again by itself, waiting a little longer each
+    time, for up to ten tries, and only then shows what went wrong.
   - Each review is saved on this Mac with your thumbs up or down, so a photo
     you open again shows its last review. **Review Again** asks for a new one.
+- **More kinds of photography.** Under the five shooting types on Live View
+  and Photo Review, a second row adds Sports, Street, B&W, Indoor, Wildlife
+  and Studio, each with its own note to the AI on what matters in that kind
+  of photo.
 - **Choose where Take Picture saves.** The Live View tab shows the capture
   folder under Take Picture, with a **Folder** menu to change it, go back to
   the default (`Pictures/PentaxAI`) or show it in Finder. It can change while

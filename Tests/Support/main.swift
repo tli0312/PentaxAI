@@ -146,6 +146,8 @@ await runTest("PhotoReviewerTests.testWithTheCameraConnectedApplyIsOfferedWhereI
 await runTest("PhotoReviewerTests.testANumberFromNowhereGetsOneMoreTry") { await PhotoReviewerTests().testANumberFromNowhereGetsOneMoreTry() }
 await runTest("PhotoReviewerTests.testOnTheLastTryWhatPassesIsKept") { await PhotoReviewerTests().testOnTheLastTryWhatPassesIsKept() }
 await runTest("PhotoReviewerTests.testRefusalsDropThePictureAndBadRepliesMeanNoReview") { await PhotoReviewerTests().testRefusalsDropThePictureAndBadRepliesMeanNoReview() }
+await runTest("PhotoReviewerTests.testServerProblemsAreAskedAgainButSetupProblemsAreNot") { await PhotoReviewerTests().testServerProblemsAreAskedAgainButSetupProblemsAreNot() }
+await runTest("PhotoReviewerTests.testTheNewKindsOfPhotographyReachThePrompt") { PhotoReviewerTests().testTheNewKindsOfPhotographyReachThePrompt() }
 await runTest("PhotoReviewerTests.testReviewsAreSavedPerPhotoWithTheirRatings") { try PhotoReviewerTests().testReviewsAreSavedPerPhotoWithTheirRatings() }
 
 let failures = TestLog.shared.failureCount

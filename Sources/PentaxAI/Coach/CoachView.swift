@@ -70,14 +70,23 @@ struct CoachView: View {
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            HStack(spacing: 12) {
-                Picker("Shooting", selection: $model.mode) {
-                    ForEach(ShootingMode.allCases) { mode in
-                        Text(mode.name).tag(mode)
+            HStack(alignment: .top, spacing: 12) {
+                // Two rows of the same choice, as on Photo Review.
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker("Shooting", selection: $model.mode) {
+                        ForEach(ShootingMode.firstRow) { mode in
+                            Text(mode.name).tag(mode)
+                        }
+                    }
+                    Picker("More", selection: $model.mode) {
+                        ForEach(ShootingMode.secondRow) { mode in
+                            Text(mode.name).tag(mode)
+                        }
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 460)
+                .labelsHidden()
+                .frame(maxWidth: 520)
                 Toggle("Auto tips", isOn: $model.autoTips)
                     .help("Ask for a tip by itself when the view has been steady for 2 seconds and the readings changed, at most once every 5 seconds.")
                 Spacer()

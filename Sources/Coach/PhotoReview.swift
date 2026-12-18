@@ -81,7 +81,7 @@ public struct PhotoSuggestion: Sendable, Equatable, Codable, Identifiable {
     }
 }
 
-/// A finished review: a line or two on the photo, and up to three tips.
+/// A finished review: a few sentences on the photo, and up to five tips.
 public struct PhotoReview: Sendable, Equatable, Codable {
     public var at: Date
     public var mode: ShootingMode
@@ -109,7 +109,13 @@ public struct PhotoReview: Sendable, Equatable, Codable {
 
 public enum PhotoReviewOutcome: Sendable, Equatable {
     case review(PhotoReview)
+    /// Something only a setting can fix: no model, an address that isn't
+    /// allowed, a wrong key or model name.
     case unavailable(String)
+    /// Something that often works a moment later: the server didn't answer,
+    /// took too long, was busy, or the reply couldn't be used. The app asks
+    /// again by itself.
+    case tryAgain(String)
 }
 
 /// What the model writes for a review.
@@ -131,7 +137,7 @@ public struct PhotoReviewReply: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey { case summary, tips }
 
-    public static let maxTips = 3
+    public static let maxTips = 5
 
     /// One tip in the list.
     static let tipSchema: JSONValue = [
@@ -139,7 +145,7 @@ public struct PhotoReviewReply: Codable, Sendable, Equatable {
         "additionalProperties": false,
         "required": ["tip", "reason", "priority", "setting", "value"],
         "properties": [
-            "tip": ["type": "string", "description": "One short, specific sentence, under 25 words."],
+            "tip": ["type": "string", "description": "One or two specific sentences, under 40 words."],
             "reason": ["type": "string", "description": "What the readings, the settings or the picture show, in a few words."],
             "priority": ["type": "string", "enum": ["exposure", "focus", "composition", "stability", "none"]],
             "setting": ["type": "string",
@@ -150,7 +156,7 @@ public struct PhotoReviewReply: Codable, Sendable, Equatable {
 
     static let tipsSchema: JSONValue = [
         "type": "array",
-        "description": "Up to three tips for the next shot, most important first.",
+        "description": "Up to five tips for the next shot, most important first.",
         "items": tipSchema,
     ]
 
@@ -159,14 +165,14 @@ public struct PhotoReviewReply: Codable, Sendable, Equatable {
         "additionalProperties": false,
         "required": ["summary", "tips"],
         "properties": [
-            "summary": ["type": "string", "description": "One or two short sentences: what works, and the biggest problem."],
+            "summary": ["type": "string", "description": "Two to four sentences: what works, what doesn't, and the biggest thing to change."],
             "tips": tipsSchema,
         ],
     ]
 
     public static let schemaInWords = """
-        Reply with one JSON object and nothing else, with exactly these keys: "summary" (one or two short sentences) \
-        and "tips" (a list of up to three objects, each with "tip" (one short sentence), "reason" (a few words), \
+        Reply with one JSON object and nothing else, with exactly these keys: "summary" (two to four sentences) \
+        and "tips" (a list of up to five objects, each with "tip" (one or two sentences), "reason" (a short sentence), \
         "priority" ("exposure", "focus", "composition", "stability" or "none"), "setting" ("none", "Exposure \
         compensation", "Aperture", "Shutter speed", "ISO" or "White balance") and "value" (the new value, or "" when \
         setting is "none")).
@@ -185,8 +191,10 @@ public struct PhotoReviewReply: Codable, Sendable, Equatable {
 
 /// The review's prompt.
 public enum PhotoReviewPrompt {
-    public static let version = 1
-    public static let maxTokens = 500
+    /// 2: the thinking model, a longer summary and up to five tips.
+    public static let version = 2
+    /// Room for a thinking model's reasoning as well as the review.
+    public static let maxTokens = 4000
 
     public static func system(cameraLists: Bool) -> String {
         let values = cameraLists
@@ -196,12 +204,15 @@ public enum PhotoReviewPrompt {
             You review a photo taken with a Pentax camera, to help the photographer do better on the next shot. You \
             get the photo (a small, compressed copy, so judge exposure from the readings and sharpness from the focus \
             reading, not from noise or softness), readings the app measured exactly from it, the settings the photo \
-            was taken with (from its file), and what they were shooting. "summary": one or two short sentences on \
-            what works and the biggest problem. "tips": up to three tips for the next shot, most important first; \
-            fewer is fine, and none when nothing needs changing. Each tip: "tip" is one short, specific sentence under \
-            25 words that says what to change from the photo's own settings, such as "Use 1/250 s to freeze the \
-            runner; 1/30 s blurred the arms"; "reason" is what the readings, the settings or the picture show, in a \
-            few words; "priority" is exposure, focus, composition or stability. If the tip changes exposure \
+            was taken with (from its file), and what they were shooting. Look at the whole photo: exposure, focus and \
+            depth of field, motion, composition and framing, light and colour, and timing. "summary": two to four \
+            sentences on what works, what doesn't and the biggest thing to change. "tips": up to five tips for the \
+            next shot, most important first; give three to five when there is that much to improve, fewer when \
+            there isn't, and none when nothing needs changing. Each tip: "tip" is one or two specific sentences \
+            under 40 words that say what to do differently, from the photo's own settings where it's a setting, \
+            such as "Use 1/250 s to freeze the runner; 1/30 s blurred the arms"; "reason" is what the readings, the \
+            settings or the picture show, in a short sentence; "priority" is exposure, focus, composition or \
+            stability. If the tip changes exposure \
             compensation, aperture, shutter speed, ISO or white balance, put that setting in "setting" and the new \
             value in "value", \(values); otherwise "setting" is "none" and "value" is "". Coach the shooting, not \
             editing afterwards. Use only numbers that are in the readings, the settings or your values. Follow the \
@@ -324,7 +335,7 @@ public enum PhotoReviewer {
     public static func ask(_ input: PhotoReviewInput, model: String, client: ChatAnswering,
                            timeout: TimeInterval) async -> PhotoReviewOutcome {
         guard !model.trimmingCharacters(in: .whitespaces).isEmpty else {
-            return .unavailable("No quick model is chosen under Settings > AI Server.")
+            return .unavailable("No model is chosen under Settings > AI Server.")
         }
         var useSchema = true
         var usePicture = input.picture != nil
@@ -347,9 +358,9 @@ public enum PhotoReviewer {
                     if usePicture { usePicture = false; continue }
                     if useSchema { useSchema = false; continue }
                 }
-                return .unavailable(error.description)
+                return isWorthRetrying(error) ? .tryAgain(error.description) : .unavailable(error.description)
             } catch {
-                return .unavailable(error.localizedDescription)
+                return .tryAgain(error.localizedDescription)
             }
             if Task.isCancelled { return .unavailable("Cancelled") }
             attempts += 1
@@ -367,7 +378,16 @@ public enum PhotoReviewer {
                 ]
             }
         }
-        return .unavailable("No usable review: \(lastProblem).")
+        return .tryAgain("No usable review: \(lastProblem).")
+    }
+
+    /// Errors that often clear up when asked again a little later.
+    public static func isWorthRetrying(_ error: AIError) -> Bool {
+        switch error {
+        case .unreachable, .timedOut, .badReply: return true
+        case .http(let status, _): return status == 408 || status == 409 || status == 429 || status >= 500
+        case .notAllowed, .notSetUp, .cancelled: return false
+        }
     }
 
     public struct Checked: Sendable, Equatable {

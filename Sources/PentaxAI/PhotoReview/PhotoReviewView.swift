@@ -3,7 +3,7 @@ import SwiftUI
 import ToolKit
 
 /// Photo Review: pick a photo from a folder on this Mac and get a summary
-/// and up to three tips for the next shot, from the photo, the settings in
+/// and up to five tips for the next shot, from the photo, the settings in
 /// its file and readings worked out on the Mac. Settings in a tip are advice;
 /// with the photo's camera connected, a tip gets an Apply button that sets
 /// the camera for the next shot, and only when you press it.
@@ -35,7 +35,7 @@ struct PhotoReviewView: View {
 
     // MARK: Header
 
-    static let about = "Pick any photo on your Mac for a short review and up to three tips for your next shot, from the photo, the settings in its file and readings worked out on your Mac. RAW files are read from the preview the camera puts inside them. With the photo's camera connected, a tip's setting gets an Apply button; the camera changes only when you press it."
+    static let about = "Pick any photo on your Mac for a review and up to five tips for your next shot, from the photo, the settings in its file and readings worked out on your Mac. RAW files are read from the preview the camera puts inside them. With the photo's camera connected, a tip's setting gets an Apply button; the camera changes only when you press it."
 
     /// One-line rows only: the description is the title's tooltip, as on
     /// the Live View tab, where a wrapping paragraph in the header once
@@ -51,13 +51,23 @@ struct PhotoReviewView: View {
                     .disabled(model.cannotReview != nil || model.isAsking)
                     .help(model.cannotReview ?? "Ask the AI to review this photo.")
             }
-            Picker("Shooting", selection: $model.mode) {
-                ForEach(ShootingMode.allCases) { mode in
-                    Text(mode.name).tag(mode)
+            // Two rows of the same choice: the live view coach's five, then
+            // six more kinds of photography.
+            VStack(alignment: .leading, spacing: 6) {
+                Picker("Shooting", selection: $model.mode) {
+                    ForEach(ShootingMode.firstRow) { mode in
+                        Text(mode.name).tag(mode)
+                    }
+                }
+                Picker("More", selection: $model.mode) {
+                    ForEach(ShootingMode.secondRow) { mode in
+                        Text(mode.name).tag(mode)
+                    }
                 }
             }
             .pickerStyle(.segmented)
-            .frame(maxWidth: 460)
+            .labelsHidden()
+            .frame(maxWidth: 520)
             .help("What the photo is of. It changes what the readings watch and what the AI looks for.")
             HStack(spacing: 8) {
                 Image(systemName: "folder").foregroundStyle(.secondary)
@@ -190,12 +200,14 @@ struct PhotoReviewView: View {
         VStack(alignment: .leading, spacing: 10) {
             switch model.state {
             case .idle:
-                Text("Press Review for a short review and tips for your next shot.")
+                Text("Press Review for a review and tips for your next shot.")
                     .foregroundStyle(.secondary)
-            case .asking(let name):
+            case .asking(let name, let attempt):
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Asking \(name) to review this photo…").foregroundStyle(.secondary)
+                    Text(attempt == 1 ? "Asking \(name) to review this photo…"
+                                      : "Asking \(name) again: the AI server had a problem (try \(attempt) of \(PhotoReviewModel.maxAttempts))…")
+                        .foregroundStyle(.secondary)
                 }
             case .failed(let why):
                 Label(why, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)

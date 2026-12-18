@@ -363,14 +363,43 @@ final class PhotoReviewerTests: XCTestCase {
         let sent = await refused.requests
         XCTAssertTrue(hasJPEG(sent[0]) && !hasJPEG(sent[1]))
 
+        // Two unusable replies: worth asking again, which the app does by itself.
         let bad = ScriptedChat([.success("Looks nice."), .success(madeUpReview)])
-        guard case .unavailable(let why) = await PhotoReviewer.ask(photoInput(), model: "test-quick", client: bad, timeout: 5) else {
+        guard case .tryAgain(let why) = await PhotoReviewer.ask(photoInput(), model: "test-quick", client: bad, timeout: 5) else {
             return XCTFail("a review from two bad replies")
         }
         XCTAssertTrue(why.hasPrefix("No usable review"), why)
         guard case .unavailable = await PhotoReviewer.ask(photoInput(), model: " ", client: bad, timeout: 5) else {
             return XCTFail("a review with no model")
         }
+    }
+
+    func testServerProblemsAreAskedAgainButSetupProblemsAreNot() async {
+        let down = ScriptedChat([.failure(.http(status: 503, message: "busy"))])
+        guard case .tryAgain = await PhotoReviewer.ask(photoInput(), model: "test-think", client: down, timeout: 5) else {
+            return XCTFail("a busy server should be asked again")
+        }
+        let wrongKey = ScriptedChat([.failure(.http(status: 401, message: "bad key"))])
+        guard case .unavailable = await PhotoReviewer.ask(photoInput(), model: "test-think", client: wrongKey, timeout: 5) else {
+            return XCTFail("a wrong key won't fix itself")
+        }
+        XCTAssertTrue(PhotoReviewer.isWorthRetrying(.timedOut))
+        XCTAssertTrue(PhotoReviewer.isWorthRetrying(.unreachable("connection lost")))
+        XCTAssertTrue(PhotoReviewer.isWorthRetrying(.http(status: 429, message: "")))
+        XCTAssertFalse(PhotoReviewer.isWorthRetrying(.http(status: 404, message: "no such model")))
+        XCTAssertFalse(PhotoReviewer.isWorthRetrying(.cancelled))
+    }
+
+    func testTheNewKindsOfPhotographyReachThePrompt() {
+        XCTAssertEqual(ShootingMode.firstRow.count + ShootingMode.secondRow.count, ShootingMode.allCases.count)
+        XCTAssertEqual(ShootingMode.secondRow.map(\.name), ["Sports", "Street", "B&W", "Indoor", "Wildlife", "Studio"])
+        var input = photoInput()
+        input.mode = .wildlife
+        XCTAssertTrue(PhotoReviewPrompt.userText(input, inWords: false).contains("Shooting: wildlife"))
+        input.mode = .blackAndWhite
+        XCTAssertTrue(PhotoReviewPrompt.userText(input, inWords: false).contains("Shooting: black and white"))
+        XCTAssertEqual(PhotoReviewReply.maxTips, 5)
+        XCTAssertTrue(PhotoReviewPrompt.system(cameraLists: false).contains("up to five tips"))
     }
 
     func testReviewsAreSavedPerPhotoWithTheirRatings() throws {

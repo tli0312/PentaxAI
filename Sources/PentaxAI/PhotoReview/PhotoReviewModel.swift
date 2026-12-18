@@ -12,7 +12,7 @@ import ToolKit
 /// Photo Review: coaches any photo on this Mac, not just one just taken.
 /// Lists a folder (the capture folder unless you pick another), shows the
 /// picked photo with the settings from its file and readings worked out on
-/// the Mac, and asks the quick model for a summary and up to three tips for
+/// the Mac, and asks the thinking model for a summary and up to five tips for
 /// the next shot. A RAW file is read from the preview the camera put inside
 /// it, not decoded. A tip's setting is advice; it becomes an Apply button
 /// only when the camera the photo came from is connected, and the camera
@@ -21,7 +21,9 @@ import ToolKit
 final class PhotoReviewModel: ObservableObject {
     enum State: Equatable {
         case idle
-        case asking(model: String)
+        /// `attempt` counts from 1; above 1 the server had a problem and
+        /// the app is asking again by itself.
+        case asking(model: String, attempt: Int)
         case shown
         case failed(String)
     }
@@ -77,8 +79,13 @@ final class PhotoReviewModel: ObservableObject {
     /// Long edge of the picture kept on screen and sent on (scaled again to
     /// the server's picture size).
     static let previewEdge = 1600
-    /// How long a review may take: it's longer than a live view tip.
-    static let timeout: TimeInterval = AIClient.quickTimeout * 2
+    /// How long one request may take: the thinking model reasons first.
+    static let timeout: TimeInterval = AIClient.carefulTimeout
+    /// When the server has a problem, the app asks again by itself, waiting
+    /// a little longer each time, up to this many tries in all (about six
+    /// minutes of waiting), then shows what went wrong.
+    static let maxAttempts = 10
+    static func wait(before attempt: Int) -> TimeInterval { min(60, 5 * pow(2, Double(attempt - 2))) }
 
     init(link: CameraLink, helper: ManualHelperModel, settings: AISettingsStore, coach: CoachModel, captureFolder: URL) {
         self.link = link
@@ -254,10 +261,13 @@ final class PhotoReviewModel: ObservableObject {
             state = .failed(why)
             return
         }
-        let model = profile.quickModel.trimmingCharacters(in: .whitespaces)
+        // The thinking model gives fuller coaching; the quick one stands in
+        // when no thinking model is chosen.
+        let careful = profile.carefulModel.trimmingCharacters(in: .whitespaces)
+        let model = careful.isEmpty ? profile.quickModel.trimmingCharacters(in: .whitespaces) : careful
         let id = UUID()
         requestID = id
-        state = .asking(model: model)
+        state = .asking(model: model, attempt: 1)
         cameraNote = nil
         let mode = self.mode
         let frames = rawFrames
@@ -277,7 +287,18 @@ final class PhotoReviewModel: ObservableObject {
             let jpeg = await Task.detached { FrameAnalyser.jpeg(box.image, longEdge: longEdge, quality: 0.8) }.value
             let input = PhotoReviewInput(fileKind: file.kind, exif: exif, mode: mode, readings: r, rawFrames: frames,
                                          controls: controls, connectedBody: connected, preferences: preferences, picture: jpeg)
-            let outcome = await PhotoReviewer.ask(input, model: model, client: client, timeout: Self.timeout)
+            var outcome = await PhotoReviewer.ask(input, model: model, client: client, timeout: Self.timeout)
+            var attempt = 1
+            // A server or connection problem: ask again quietly until a good
+            // review comes or the tries run out.
+            while case .tryAgain = outcome, attempt < Self.maxAttempts {
+                guard requestID == id, !Task.isCancelled else { return }
+                attempt += 1
+                state = .asking(model: model, attempt: attempt)
+                try? await Task.sleep(nanoseconds: UInt64(Self.wait(before: attempt) * 1_000_000_000))
+                guard requestID == id, !Task.isCancelled else { return }
+                outcome = await PhotoReviewer.ask(input, model: model, client: client, timeout: Self.timeout)
+            }
             guard requestID == id, !Task.isCancelled else { return }
             switch outcome {
             case .review(let review):
@@ -285,7 +306,7 @@ final class PhotoReviewModel: ObservableObject {
                 record = saved
                 try? store.save(saved)
                 state = .shown
-            case .unavailable(let why):
+            case .unavailable(let why), .tryAgain(let why):
                 state = record == nil ? .failed(why) : .shown
                 if record != nil { cameraNote = "The new review didn't come: \(why)" }
             }
