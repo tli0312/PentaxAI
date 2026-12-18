@@ -11,7 +11,8 @@ public struct CoachInput: Sendable {
     public var settings: [CameraSetting]
     /// What the coach may suggest changing, with the camera's own lists.
     public var controls: [CoachControl]
-    /// The last few tips, newest first, so the model doesn't repeat itself.
+    /// The last few tips about this same view, newest first, each once.
+    /// Empty once the view changed (see `CoachTipMemory`).
     public var recentTips: [String]
     /// The owner's own notes, such as "I underexpose on purpose for astro".
     public var preferences: String
@@ -57,13 +58,63 @@ public struct CoachInput: Sendable {
 public enum ViewSinceLastTip: String, Sendable, Equatable {
     case same, changed
 
-    /// The same view while the blocks moved less than `newView` (0 to 1,
-    /// as `FrameSignature`), the same limit auto tips use. Nil when either
-    /// frame is missing.
+    /// How far the blocks may move (0 to 1, as `FrameSignature`) and still
+    /// count as the same view for the prompt. Lower than the limit for auto
+    /// tips: calling a view new when it isn't only has the model look again,
+    /// but calling a new view the same kept it on its last tip.
+    public static let bar = 0.015
+
+    /// The same view while the blocks moved less than `newView`. Nil when
+    /// either frame is missing.
     public static func between(_ now: FrameSignature?, lastTip: FrameSignature?,
-                               newView: Double = CoachScheduler().newView) -> ViewSinceLastTip? {
+                               newView: Double = bar) -> ViewSinceLastTip? {
         guard let now, let lastTip, let moved = now.motion(since: lastTip) else { return nil }
         return moved >= newView ? .changed : .same
+    }
+}
+
+/// The tips given since live view started, each with the frame it was
+/// about. The model sees only the tips about the view it's looking at now,
+/// each once: three copies of one tip, or tips about another view, held it
+/// to that tip.
+public struct CoachTipMemory: Sendable {
+    public struct Entry: Sendable {
+        public var tip: String
+        public var signature: FrameSignature?
+    }
+
+    public private(set) var entries: [Entry] = []
+    public var keep = 10
+    public init() {}
+
+    public mutating func add(_ tip: String, signature: FrameSignature?) {
+        entries.append(Entry(tip: tip, signature: signature))
+        if entries.count > keep { entries.removeFirst(entries.count - keep) }
+    }
+
+    public mutating func reset() { entries = [] }
+
+    /// The view now against the last tip's frame.
+    public func view(now: FrameSignature?, bar: Double = ViewSinceLastTip.bar) -> ViewSinceLastTip? {
+        ViewSinceLastTip.between(now, lastTip: entries.last?.signature, newView: bar)
+    }
+
+    /// How far the blocks moved since the last tip's frame, for the log.
+    public func moved(now: FrameSignature?) -> Double? {
+        guard let now, let then = entries.last?.signature else { return nil }
+        return now.motion(since: then)
+    }
+
+    /// The latest tips about this view, newest first, each once, at most
+    /// three. None once the view changed.
+    public func recentTips(now: FrameSignature?, bar: Double = ViewSinceLastTip.bar) -> [String] {
+        var out: [String] = []
+        for entry in entries.reversed() {
+            guard ViewSinceLastTip.between(now, lastTip: entry.signature, newView: bar) == .same else { break }
+            if !out.contains(entry.tip) { out.append(entry.tip) }
+            if out.count == 3 { break }
+        }
+        return out
     }
 }
 
@@ -223,8 +274,9 @@ public enum CoachPrompt {
     /// guide goes with it (Studio's), and a studio lit by flash gets no
     /// exposure compensation or ISO tips. 4: the prompt says whether the
     /// camera points at the same view as for the last tip, and the coach
-    /// keeps to its last tip only on the same view.
-    public static let version = 4
+    /// keeps to its last tip only on the same view. 5: last tips go only
+    /// with the same view, each once.
+    public static let version = 5
     /// Tips are short, so they arrive in well under a second of writing time.
     public static let maxTokens = 160
 
@@ -232,7 +284,7 @@ public enum CoachPrompt {
         You coach a photographer using a Pentax camera in live view. You get the live view picture (small and \
         compressed, so judge exposure from the readings, not from noise or softness), readings the app measured \
         exactly from that frame, the problems the app found by checking those readings against fixed limits, the \
-        camera's settings read over USB, what they're shooting, and your last few tips. Give the one tip that would \
+        camera's settings read over USB, what they're shooting, and your last few tips on this view. Give the one tip that would \
         improve this photo most right now. If the app found problems, the tip deals with the most important one. If \
         it found none, exposure, focus and level are fine: don't invent a problem with them; suggest something about \
         composition, light or what matters for this kind of photo, or say it looks right. You're told whether the \
@@ -240,8 +292,7 @@ public enum CoachPrompt {
         still applies (the photographer hasn't acted on it and the readings and settings haven't changed much), give \
         that advice again rather than a different one, and never reverse a setting you just suggested (such as \
         +0.3 EV right after -0.3 EV) unless a problem the app found now points the other way. When the camera now \
-        points at a different view, look at this picture afresh: your last tips were about the view before, so \
-        don't repeat one unless this picture or its readings show the same problem. "tip": one short, \
+        points at a different view, you get no last tips: look at this picture afresh and give the tip it needs. "tip": one short, \
         specific sentence under 20 words, such as \
         "Sky is clipping, try -0.7 EV" or "Level the horizon, it drops to the right". "reason": the reading or what \
         the picture shows that the tip rests on, in a few words. "priority": exposure, focus, composition, \
@@ -295,11 +346,11 @@ public enum CoachPrompt {
         case .changed?: text += "\nThe view: the camera now points at a different view from your last tip's, so judge this picture afresh.\n"
         case nil: break
         }
-        if !input.recentTips.isEmpty {
-            let heading = input.view == .changed
-                ? "Your last tips, about the view before, newest first:"
-                : "Your last tips, newest first (the first is on screen now):"
-            text += "\n" + heading + "\n" + input.recentTips.prefix(3).map { "- " + $0 }.joined(separator: "\n") + "\n"
+        // Tips about another view anchor the model on them, so they go only
+        // with the same view.
+        if input.view != .changed, !input.recentTips.isEmpty {
+            text += "\nYour last tips on this view, newest first (the first is on screen now):\n"
+            text += input.recentTips.prefix(3).map { "- " + $0 }.joined(separator: "\n") + "\n"
         }
         if inWords { text += "\n" + CoachReply.makeSchemaInWords(settings: input.settingKeys) }
         return text

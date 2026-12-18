@@ -172,6 +172,7 @@ await runTest("PreFilterTests.testClippingSaysWhatItWasMeasuredOnButThePromptIsU
 await runTest("SettingsApplyTests.testFindingsTheCameraCanTakeGetApply") { SettingsApplyTests().testFindingsTheCameraCanTakeGetApply() }
 await runTest("SettingsApplyTests.testOtherFindingsKeepTheirManualSteps") { SettingsApplyTests().testOtherFindingsKeepTheirManualSteps() }
 await runTest("CoachViewTests.testTheViewIsComparedFrameToFrame") { CoachViewTests().testTheViewIsComparedFrameToFrame() }
+await runTest("CoachViewTests.testOnlyThisViewsTipsGoWithIt") { CoachViewTests().testOnlyThisViewsTipsGoWithIt() }
 await runTest("CoachViewTests.testThePromptSaysWhenTheViewChanged") { CoachViewTests().testThePromptSaysWhenTheViewChanged() }
 
 let failures = TestLog.shared.failureCount

@@ -309,23 +309,44 @@ final class CoachViewTests: XCTestCase {
         XCTAssertNil(ViewSinceLastTip.between(signature(100), lastTip: nil))
         XCTAssertNil(ViewSinceLastTip.between(nil, lastTip: signature(100)))
         XCTAssertEqual(ViewSinceLastTip.between(signature(102), lastTip: signature(100)), .same)
-        XCTAssertEqual(ViewSinceLastTip.between(signature(112), lastTip: signature(100)), .changed)
-        // The same limit as auto tips, so the badge and the prompt agree.
-        XCTAssertEqual(ViewSinceLastTip.between(signature(112), lastTip: signature(100), newView: 0.1), .same)
+        XCTAssertEqual(ViewSinceLastTip.between(signature(106), lastTip: signature(100)), .changed)
+        // Lower than the auto tips' limit: a view auto tips still call the
+        // same can be new for the prompt.
+        XCTAssertTrue(ViewSinceLastTip.bar < CoachScheduler().newView)
+        XCTAssertEqual(ViewSinceLastTip.between(signature(106), lastTip: signature(100), newView: 0.1), .same)
+    }
+
+    func testOnlyThisViewsTipsGoWithIt() {
+        var memory = CoachTipMemory()
+        XCTAssertNil(memory.view(now: signature(100)))
+        XCTAssertEqual(memory.recentTips(now: signature(100)), [])
+        memory.add("Sky is clipping, try -0.7 EV", signature: signature(40))
+        memory.add("Level the horizon", signature: signature(100))
+        memory.add("Level the horizon", signature: signature(101))
+        memory.add("Level the horizon", signature: signature(100))
+        // The same view: its tip once, and not the tip about the view before.
+        XCTAssertEqual(memory.view(now: signature(101)), .same)
+        XCTAssertEqual(memory.recentTips(now: signature(101)), ["Level the horizon"])
+        // A new view: no last tips at all.
+        XCTAssertEqual(memory.view(now: signature(160)), .changed)
+        XCTAssertEqual(memory.recentTips(now: signature(160)), [])
+        // Back on a view whose tips came before another view's: none either.
+        XCTAssertEqual(memory.recentTips(now: signature(40)), [])
+        memory.reset()
+        XCTAssertNil(memory.view(now: signature(100)))
     }
 
     func testThePromptSaysWhenTheViewChanged() {
         let changed = CoachPrompt.userText(input(.changed), inWords: false)
         XCTAssertTrue(changed.contains("now points at a different view"))
-        XCTAssertTrue(changed.contains("Your last tips, about the view before, newest first:"))
-        XCTAssertFalse(changed.contains("the first is on screen now"))
+        XCTAssertFalse(changed.contains("Your last tips"))
         let same = CoachPrompt.userText(input(.same), inWords: false)
         XCTAssertTrue(same.contains("the same view as for your last tip"))
-        XCTAssertTrue(same.contains("Your last tips, newest first (the first is on screen now):"))
+        XCTAssertTrue(same.contains("Your last tips on this view, newest first (the first is on screen now):"))
         let first = CoachPrompt.userText(input(nil), inWords: false)
         XCTAssertFalse(first.contains("The view:"))
         XCTAssertTrue(CoachPrompt.system.contains("On the same view, be consistent"))
-        XCTAssertTrue(CoachPrompt.system.contains("look at this picture afresh"))
-        XCTAssertEqual(CoachPrompt.version, 4)
+        XCTAssertTrue(CoachPrompt.system.contains("you get no last tips"))
+        XCTAssertEqual(CoachPrompt.version, 5)
     }
 }

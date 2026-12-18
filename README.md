@@ -23,7 +23,13 @@ server is off.
     Each tip's prompt also says whether the camera points at the same view
     as for the last tip, from the frames themselves, so the coach keeps to
     its last tip only on the same view and looks afresh after you turn to a
-    new scene, even when the new scene's readings look alike.
+    new scene, even when the new scene's readings look alike. The model
+    gets its last tips only while the view stays the same, and each tip
+    only once, so a run of one tip can't carry over to the next scene.
+    Pressing **Coach Now** again on an unchanged view gives the same tip on
+    purpose. The app log has a line for each tip asked ("Coach Now asked,
+    new view (moved 0.084), 0 earlier tips sent") and each tip that came
+    back, with whether the AI saw the picture or the readings only.
   - **Sharpness against its neighbours.** Live view frames are small JPEGs,
     so a fixed threshold would mean little. The app scores the fine detail
     in the sharpest parts of each frame and compares it with the last few
@@ -418,7 +424,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 166 tests passed`. The app lands in
+   The tests end with `All 167 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **Settings > AI Server**, choose

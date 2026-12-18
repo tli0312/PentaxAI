@@ -85,9 +85,9 @@ final class CoachModel: ObservableObject {
     private var analysing = false
     private var lastAnalysis = Date.distantPast
     private var signature: FrameSignature?
-    /// The frame's signature for the last tip that arrived, so the next
-    /// prompt can say whether the camera still points at the same view.
-    private var tipSignature: FrameSignature?
+    /// The tips since live view started, each with its frame, so the next
+    /// prompt can say whether the view changed and gets only this view's tips.
+    private var tipMemory = CoachTipMemory()
     private var frameTimes: [Date] = []
     private var request: Task<Void, Never>?
     private var requestID = UUID()
@@ -136,7 +136,7 @@ final class CoachModel: ObservableObject {
         scheduler.reset()
         sharpness.reset()
         signature = nil
-        tipSignature = nil
+        tipMemory.reset()
         // The exposure controls and white balance, so the first tip has them.
         link.readSettings(properties: CameraSnapshot.propertyCodes)
         if session == nil || session?.body != body {
@@ -154,7 +154,7 @@ final class CoachModel: ObservableObject {
         framesPerSecond = 0
         frameTimes = []
         signature = nil
-        tipSignature = nil
+        tipMemory.reset()
         sharpness.reset()
         saveSession()
     }
@@ -243,13 +243,16 @@ final class CoachModel: ObservableObject {
         requestID = id
         tipState = .asking(model: model, auto: auto)
         // Same view or a new one, against the frame of the last tip: the
-        // readings alone can look alike in two different scenes.
-        let view = ViewSinceLastTip.between(signature, lastTip: tipSignature, newView: scheduler.newView)
+        // readings alone can look alike in two different scenes. Only the
+        // tips about this view go with it.
+        let view = tipMemory.view(now: signature)
+        let recent = tipMemory.recentTips(now: signature)
         let askedSignature = signature
+        link.record(Self.askLine(auto: auto, view: view, moved: tipMemory.moved(now: signature),
+                                 earlierTips: recent.count, problems: warnings.count))
         scheduler.asked(r, signature: signature, settings: settingsKey(), mode: mode, at: Date())
         let mode = self.mode
         let preferences = self.preferences
-        let recent = (session?.entries ?? []).suffix(3).reversed().map(\.tip.tip)
         // Read again for every tip, so an edit to the guide counts at once.
         var guide: CoachGuide?
         do {
@@ -271,13 +274,35 @@ final class CoachModel: ObservableObject {
             switch outcome {
             case .tip(let tip):
                 tipState = .shown(tip)
-                tipSignature = askedSignature
+                tipMemory.add(tip.tip, signature: askedSignature)
+                link.record(Self.tipLine(tip))
                 let thumb = await Task.detached { FrameAnalyser.jpeg(box.image, longEdge: 240, quality: 0.6) }.value
                 record(tip, readings: r, settings: input.settings.filter(\.known).map { "\($0.name): \($0.value)" }, thumbnail: thumb)
             case .unavailable(let why):
                 tipState = .failed(why)
+                link.record("Coach: no tip: \(why)")
             }
         }
+    }
+
+    /// One line in the log for each tip asked, so a log shows how the view
+    /// was judged without the picture itself.
+    static func askLine(auto: Bool, view: ViewSinceLastTip?, moved: Double?, earlierTips: Int, problems: Int) -> String {
+        let who = auto ? "auto tip" : "Coach Now"
+        let how: String
+        switch view {
+        case .same?: how = "same view"
+        case .changed?: how = "new view"
+        case nil: how = "first tip"
+        }
+        let by = moved.map { String(format: " (moved %.3f)", $0) } ?? ""
+        return "Coach: \(who) asked, \(how)\(by), \(earlierTips) earlier tips sent, \(problems) problems found"
+    }
+
+    static func tipLine(_ tip: CoachTip) -> String {
+        let seen = tip.sawPicture ? "with the picture" : "readings only"
+        let time = String(format: "%.1f", tip.seconds)
+        return "Coach: tip in \(time) s, \(seen), \(tip.priority.rawValue): \(tip.tip)"
     }
 
     private func cancelRequest() {

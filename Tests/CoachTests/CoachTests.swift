@@ -262,7 +262,7 @@ final class CoachTipTests: XCTestCase {
     func testThePromptLeadsWithTheProblemsTheAppFound() {
         let clipped = CoachPrompt.userText(coachInput(), inWords: false)
         XCTAssertTrue(clipped.contains("Problems the app found:\n- Highlights clipping: 5.0% of the frame, most of it in the top third"), clipped)
-        XCTAssertTrue(clipped.contains("Your last tips, newest first"))
+        XCTAssertTrue(clipped.contains("Your last tips on this view, newest first"))
         let fine = CoachPrompt.userText(coachInput(readings(highlights: 0, top: 0)), inWords: false)
         XCTAssertTrue(fine.contains("Problems the app found:\n- None: exposure, focus and level are within the limits."), fine)
         XCTAssertTrue(CoachPrompt.system.contains("never reverse a setting you just suggested"))
