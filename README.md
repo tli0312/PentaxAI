@@ -6,7 +6,7 @@ It works with an AI server you choose, on your own network or elsewhere: any Ope
 
 macOS 14 Sonoma or later · Apple silicon · build it from source · free and open source (GPLv3)
 
-![The AI Coach's Live View on a K-1, with the live view, the readings, the badges under the picture and a tip with an Apply button](docs/screenshots/ai-coach-live-view.png)
+![The AI Coach's Live View on a K-1 in Portrait, with the live view, the readings beside it, the sharpness badge, the focus buttons and the exposure menus](docs/screenshots/ai-coach-live-view.png)
 
 ## What it does
 
@@ -75,8 +75,6 @@ After that, `git pull` and `bash scripts/build-app.sh` bring in each new version
 
 ### Set up the AI server
 
-![Settings > AI Server with a server profile, its quick and careful models, and Test Connection](docs/screenshots/ai-server-settings.png)
-
 Open **Settings > AI Server** and press **Add Server**.
 
 - **Server address:** the server's OpenAI-compatible address, such as `http://localhost:8000/v1`, and an optional **Backup address** that's tried when the first doesn't answer.
@@ -96,7 +94,7 @@ The AI Coach has three tabs in the toolbar: **Live View**, **Photo Review** and 
 
 ### Live View
 
-![Live View on a K-1 with the readings beside the picture, the badges under it, the focus buttons and a tip](docs/screenshots/ai-coach-live-view.png)
+![Live View on a K-1 in Portrait, with the readings beside the picture, the sharpness badge under it, the focus buttons, Take Picture and the exposure menus](docs/screenshots/ai-coach-live-view.png)
 
 Turns on the camera's live view and shows it on the Mac, with readings worked out from each frame: how much is clipped white or black, the brightness spread, how much focus peaking marks and where, the horizon's tilt, whether the view is moving, and in Astro the stars found and their size. Warnings show over the picture when one crosses its line. None of this needs the AI server.
 
@@ -114,7 +112,7 @@ The coach is told the problems the app found and deals with the most important o
 
 ### Photo Review
 
-![Photo Review of a landscape photo, with the review, the tips for the next shot and the badges](docs/screenshots/photo-review.png)
+![Photo Review of a K-1 DNG in Portrait, with the photo list, the sharpness badge, the review and a tip to raise the ISO with an Apply button](docs/screenshots/photo-review.png)
 
 Pick any photo in a folder on your Mac and press **Review** for a few sentences on the photo and up to five tips for the next shot. The review uses the photo, readings worked out from a copy of it, and the settings in its file (lens, focal length, exposure mode, aperture, shutter speed, ISO, metering, white balance and flash), so a tip can say exactly what to change, such as "Shutter speed 1/250 s (was 1/30 s)".
 
@@ -126,7 +124,7 @@ Pick any photo in a folder on your Mac and press **Review** for a few sentences 
 
 ### Settings Check
 
-![Settings Check for an Astro shot on a K-1, with the overview of key settings and a finding with its manual steps](docs/screenshots/settings-check.png)
+![Settings Check on a K-1 for a toy portrait on a table, with the approach, the key settings against the camera's values, and the first finding with the manual pages it looked up](docs/screenshots/settings-check.png)
 
 For the moment before you shoot. Pick what you're about to shoot, or write it in your own words ("birds in flight from a hide"), add anything that matters ("handheld"), and press **Check Settings**. The app reads the camera's settings fresh and the AI checks them for that shot.
 
@@ -147,7 +145,7 @@ Each type has a guide, a plain text file in `Resources/Guides` that goes to the 
 
 ## Camera Report
 
-![The Lens Test report for a lens on a K-1, with the verdict, the AI summary, the numbers and the trend chart](docs/screenshots/camera-report.png)
+![The Lens Test report for a 35 mm lens on a K-1, with the verdict, the AI summary, the numbers at each aperture and the chart of centre and corners](docs/screenshots/camera-report.png)
 
 Turns camera test results into something you can read at a glance: a verdict, the numbers, charts and trends, and a short summary in plain words on a highlighted card.
 
@@ -159,16 +157,18 @@ The verdict comes from thresholds you can change under **Settings > Thresholds**
 
 ## Manual Helper
 
-![The Manual Helper answering how to turn on Astrotracer on a K-1, with the cited pages and the camera's current setting](docs/screenshots/manual-helper.png)
+![The Manual Helper answering how to set manual white balance on a K-1, with the steps, the cited pages and the camera's current white balance](docs/screenshots/manual-helper.png)
 
 Ask a question about a setting or a menu in plain words ("How do I turn on Astrotracer?") and get a short answer with the menu steps and the manual pages they came from. Press a page to open the manual there.
 
 - **Only from the manual.** The AI must cite the excerpts it was given; an answer that cites a page it wasn't given is rejected, and when the manual doesn't cover something, it says so.
 - **Your camera's settings.** With a camera connected, the helper reads its current settings and shows the ones your question is about, as in "Your K-1 now: Focus: Autofocus (AF)". It only reads; it never changes a setting.
 - **Search runs on your Mac.** The manuals are indexed in a small database on your Mac, searched by keyword and by meaning. The meaning search uses BAAI's bge-small-en-v1.5 model (about 134 MB), which the app downloads from Hugging Face when you ask and runs itself, with no Python and no server.
-- **Manuals:** **Settings > Manuals** downloads the English operating manuals from Ricoh's site (KP, K-1, K-1 Mark II and K-3 Mark III), and offers the manual for a camera when it connects.
+- **Without an AI server**, the helper shows the closest manual pages instead of an answer.
 
-Without an AI server, the helper shows the closest manual pages instead of an answer.
+![Settings > Manuals with the Manuals folder, the manuals downloaded from Ricoh, the search model on this Mac and the search index](docs/screenshots/settings-manuals.png)
+
+**Settings > Manuals** downloads the English operating manuals from Ricoh's site. The list starts with the KP, K-1, K-1 Mark II and K-3 Mark III, and **Edit List…** adds other bodies. When a camera connects and its manual isn't there, the app offers to download it. The same page downloads, tests and deletes the search model, and shows what's indexed.
 
 ## What leaves your Mac
 
