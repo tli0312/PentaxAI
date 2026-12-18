@@ -71,9 +71,9 @@ The Releases page offers two DMGs: one for Apple silicon and a universal one tha
    bash scripts/make-dmg.sh both
    ```
    This makes `build/PentaxAI-<version>-beta.dmg` (`arm64`) and `build/PentaxAI-<version>-beta-universal.dmg` (`x86_64 arm64`). To check one yourself, `lipo -archs build/PentaxAI.app/Contents/MacOS/PentaxAI` shows the last build's architectures.
-3. Make a pre-release on GitHub with both files, either on the Releases page (**Draft a new release**, tag `v<version>-beta`, tick **Set as a pre-release**) or with the `gh` command line:
+3. Make a release on GitHub with both files, marked as the latest release so the repository's front page shows it (GitHub never marks a pre-release as latest). Either use the Releases page (**Draft a new release**, tag `v<version>-beta`, leave **Set as a pre-release** unticked and **Set as the latest release** ticked) or the `gh` command line:
    ```sh
-   gh release create v<version>-beta --prerelease --target main \
+   gh release create v<version>-beta --latest --target main \
        --title "PentaxAI <version> beta" \
        --notes-file docs/release-notes-<version>-beta.md \
        build/PentaxAI-<version>-beta.dmg build/PentaxAI-<version>-beta-universal.dmg
