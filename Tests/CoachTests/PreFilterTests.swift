@@ -295,3 +295,37 @@ final class SettingsApplyTests: XCTestCase {
         XCTAssertNil(SettingsApply.controlKey(for: .exposureMode))
     }
 }
+
+/// Coach Now kept giving the tip it gave before after the camera turned to a
+/// new scene whose readings looked alike. The prompt now says whether the
+/// view is the same as for the last tip, from the frames themselves.
+final class CoachViewTests: XCTestCase {
+    private func input(_ view: ViewSinceLastTip?) -> CoachInput {
+        CoachInput(body: "PENTAX K-1", mode: .general, readings: steadyReadings(), settings: [], controls: [],
+                   recentTips: ["Sky is clipping, try -0.7 EV"], view: view)
+    }
+
+    func testTheViewIsComparedFrameToFrame() {
+        XCTAssertNil(ViewSinceLastTip.between(signature(100), lastTip: nil))
+        XCTAssertNil(ViewSinceLastTip.between(nil, lastTip: signature(100)))
+        XCTAssertEqual(ViewSinceLastTip.between(signature(102), lastTip: signature(100)), .same)
+        XCTAssertEqual(ViewSinceLastTip.between(signature(112), lastTip: signature(100)), .changed)
+        // The same limit as auto tips, so the badge and the prompt agree.
+        XCTAssertEqual(ViewSinceLastTip.between(signature(112), lastTip: signature(100), newView: 0.1), .same)
+    }
+
+    func testThePromptSaysWhenTheViewChanged() {
+        let changed = CoachPrompt.userText(input(.changed), inWords: false)
+        XCTAssertTrue(changed.contains("now points at a different view"))
+        XCTAssertTrue(changed.contains("Your last tips, about the view before, newest first:"))
+        XCTAssertFalse(changed.contains("the first is on screen now"))
+        let same = CoachPrompt.userText(input(.same), inWords: false)
+        XCTAssertTrue(same.contains("the same view as for your last tip"))
+        XCTAssertTrue(same.contains("Your last tips, newest first (the first is on screen now):"))
+        let first = CoachPrompt.userText(input(nil), inWords: false)
+        XCTAssertFalse(first.contains("The view:"))
+        XCTAssertTrue(CoachPrompt.system.contains("On the same view, be consistent"))
+        XCTAssertTrue(CoachPrompt.system.contains("look at this picture afresh"))
+        XCTAssertEqual(CoachPrompt.version, 4)
+    }
+}

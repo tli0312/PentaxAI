@@ -85,6 +85,9 @@ final class CoachModel: ObservableObject {
     private var analysing = false
     private var lastAnalysis = Date.distantPast
     private var signature: FrameSignature?
+    /// The frame's signature for the last tip that arrived, so the next
+    /// prompt can say whether the camera still points at the same view.
+    private var tipSignature: FrameSignature?
     private var frameTimes: [Date] = []
     private var request: Task<Void, Never>?
     private var requestID = UUID()
@@ -133,6 +136,7 @@ final class CoachModel: ObservableObject {
         scheduler.reset()
         sharpness.reset()
         signature = nil
+        tipSignature = nil
         // The exposure controls and white balance, so the first tip has them.
         link.readSettings(properties: CameraSnapshot.propertyCodes)
         if session == nil || session?.body != body {
@@ -150,6 +154,7 @@ final class CoachModel: ObservableObject {
         framesPerSecond = 0
         frameTimes = []
         signature = nil
+        tipSignature = nil
         sharpness.reset()
         saveSession()
     }
@@ -237,6 +242,10 @@ final class CoachModel: ObservableObject {
         let id = UUID()
         requestID = id
         tipState = .asking(model: model, auto: auto)
+        // Same view or a new one, against the frame of the last tip: the
+        // readings alone can look alike in two different scenes.
+        let view = ViewSinceLastTip.between(signature, lastTip: tipSignature, newView: scheduler.newView)
+        let askedSignature = signature
         scheduler.asked(r, signature: signature, settings: settingsKey(), mode: mode, at: Date())
         let mode = self.mode
         let preferences = self.preferences
@@ -256,12 +265,13 @@ final class CoachModel: ObservableObject {
             let frameJPEG = await Task.detached { FrameAnalyser.jpeg(box.image, longEdge: longEdge, quality: 0.75) }.value
             let input = CoachInput(body: body, mode: mode, readings: r, settings: Self.coachSettings(snapshot),
                                    controls: Self.controls(of: link), recentTips: Array(recent),
-                                   preferences: preferences, frame: frameJPEG, guide: guide)
+                                   preferences: preferences, frame: frameJPEG, guide: guide, view: view)
             let outcome = await CoachTipper.ask(input, model: model, client: client, timeout: AIClient.quickTimeout)
             guard requestID == id, !Task.isCancelled else { return }
             switch outcome {
             case .tip(let tip):
                 tipState = .shown(tip)
+                tipSignature = askedSignature
                 let thumb = await Task.detached { FrameAnalyser.jpeg(box.image, longEdge: 240, quality: 0.6) }.value
                 record(tip, readings: r, settings: input.settings.filter(\.known).map { "\($0.name): \($0.value)" }, thumbnail: thumb)
             case .unavailable(let why):

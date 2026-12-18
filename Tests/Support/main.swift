@@ -171,6 +171,8 @@ await runTest("PreFilterTests.testPhotoReviewComparesOnlyNearbyPhotosOfTheSameSc
 await runTest("PreFilterTests.testClippingSaysWhatItWasMeasuredOnButThePromptIsUnchanged") { PreFilterTests().testClippingSaysWhatItWasMeasuredOnButThePromptIsUnchanged() }
 await runTest("SettingsApplyTests.testFindingsTheCameraCanTakeGetApply") { SettingsApplyTests().testFindingsTheCameraCanTakeGetApply() }
 await runTest("SettingsApplyTests.testOtherFindingsKeepTheirManualSteps") { SettingsApplyTests().testOtherFindingsKeepTheirManualSteps() }
+await runTest("CoachViewTests.testTheViewIsComparedFrameToFrame") { CoachViewTests().testTheViewIsComparedFrameToFrame() }
+await runTest("CoachViewTests.testThePromptSaysWhenTheViewChanged") { CoachViewTests().testThePromptSaysWhenTheViewChanged() }
 
 let failures = TestLog.shared.failureCount
 print(failures == 0 ? "All \(TestLog.shared.testCount) tests passed" : "\(failures) checks failed")
