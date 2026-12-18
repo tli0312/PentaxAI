@@ -162,7 +162,7 @@ final class CoachGuideTests: XCTestCase {
                 XCTFail("No guide ships for \(mode.name)")
                 continue
             }
-            XCTAssertNotNil(guide.version, "\(mode.name) guide has no Version line")
+            XCTAssertTrue(guide.version != nil, "\(mode.name) guide has no Version line")
             XCTAssertTrue(guide.label.contains(" v"), guide.label)
             let live = guide.text(for: .liveView)
             let photo = guide.text(for: .photoReview)
