@@ -154,10 +154,62 @@ public struct SettingsFinding: Sendable, Equatable, Identifiable {
     }
 }
 
+/// The top of a check: how this kind of photo is taken and the settings
+/// that matter most for it, before the findings one by one. Each key
+/// setting the camera reported shows its value now, from the camera, and
+/// whether it fits or has a finding below.
+public struct SettingsOverview: Sendable, Equatable {
+    public struct KeySetting: Sendable, Equatable, Identifiable {
+        public enum Status: Sendable, Equatable {
+            /// The camera reported it and the review didn't flag it.
+            case fits
+            /// A finding below says to change it.
+            case change
+            /// A finding below says it's worth a look.
+            case check
+            /// Not one of the settings the app read, such as a tripod.
+            case notRead
+        }
+
+        public var id: String { name }
+        /// The setting's name as the app shows it, or the model's words
+        /// when it isn't one the camera reported.
+        public var name: String
+        /// What to aim for, in the model's words.
+        public var aim: String
+        public var key: CameraSetting.Key?
+        /// As the camera reported it; nil when it isn't one it reported.
+        public var now: String?
+        public var status: Status
+
+        public init(name: String, aim: String, key: CameraSetting.Key? = nil, now: String? = nil, status: Status) {
+            self.name = name
+            self.aim = aim
+            self.key = key
+            self.now = now
+            self.status = status
+        }
+    }
+
+    /// Two or three sentences on how to take this kind of photo.
+    public var approach: String
+    public var keySettings: [KeySetting]
+
+    public init(approach: String, keySettings: [KeySetting]) {
+        self.approach = approach
+        self.keySettings = keySettings
+    }
+
+    public var isEmpty: Bool { approach.isEmpty && keySettings.isEmpty }
+}
+
 /// A finished check.
 public struct SettingsCheckResult: Sendable, Equatable {
     public var plan: ShootingPlan
     public var camera: CameraSnapshot
+    /// How to take this kind of photo and its key settings, shown first.
+    /// Nil when the model wrote none.
+    public var overview: SettingsOverview?
     /// One sentence on how ready the camera is for the shot.
     public var summary: String
     public var findings: [SettingsFinding]
@@ -166,10 +218,11 @@ public struct SettingsCheckResult: Sendable, Equatable {
     public var model: String
     public var seconds: Double
 
-    public init(plan: ShootingPlan, camera: CameraSnapshot, summary: String, findings: [SettingsFinding],
-                leftOut: String? = nil, model: String, seconds: Double) {
+    public init(plan: ShootingPlan, camera: CameraSnapshot, overview: SettingsOverview? = nil, summary: String,
+                findings: [SettingsFinding], leftOut: String? = nil, model: String, seconds: Double) {
         self.plan = plan
         self.camera = camera
+        self.overview = overview
         self.summary = summary
         self.findings = findings
         self.leftOut = leftOut
@@ -223,27 +276,72 @@ public struct SettingsReview: Codable, Sendable, Equatable {
         }
     }
 
+    /// One of the settings that matter most for this kind of shot.
+    public struct KeySetting: Codable, Sendable, Equatable {
+        public var setting: String
+        public var aim: String
+
+        public init(setting: String, aim: String) {
+            self.setting = setting
+            self.aim = aim
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            setting = ((try? c.decodeIfPresent(String.self, forKey: .setting)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            aim = ((try? c.decodeIfPresent(String.self, forKey: .aim)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        private enum CodingKeys: String, CodingKey { case setting, aim }
+    }
+
+    /// How to take this kind of photo, in two or three sentences.
+    public var approach: String
+    public var keySettings: [KeySetting]
     public var summary: String
     public var findings: [Finding]
 
-    public init(summary: String, findings: [Finding]) {
+    public init(approach: String = "", keySettings: [KeySetting] = [], summary: String, findings: [Finding]) {
+        self.approach = approach
+        self.keySettings = keySettings
         self.summary = summary
         self.findings = findings
     }
 
+    /// A reply without the overview, as from an older prompt, still reads.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        approach = ((try? c.decodeIfPresent(String.self, forKey: .approach)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        keySettings = (try? c.decodeIfPresent([KeySetting].self, forKey: .keySettings)) ?? []
         summary = ((try? c.decodeIfPresent(String.self, forKey: .summary)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         findings = try c.decodeIfPresent([Finding].self, forKey: .findings) ?? []
     }
 
-    private enum CodingKeys: String, CodingKey { case summary, findings }
+    private enum CodingKeys: String, CodingKey {
+        case approach, summary, findings
+        case keySettings = "key_settings"
+    }
 
     public static let schema: JSONValue = [
         "type": "object",
         "additionalProperties": false,
-        "required": ["summary", "findings"],
+        "required": ["approach", "key_settings", "summary", "findings"],
         "properties": [
+            "approach": ["type": "string",
+                         "description": "Two or three plain sentences on how to take this kind of photo: the technique and what matters most."],
+            "key_settings": [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["setting", "aim"],
+                    "properties": [
+                        "setting": ["type": "string", "description": "The setting's name as listed, or another thing that matters, such as a tripod."],
+                        "aim": ["type": "string", "description": "What to aim for, in a few words."],
+                    ],
+                ],
+                "description": "The three to five settings that matter most for this kind of shot, most important first.",
+            ],
             "summary": ["type": "string",
                         "description": "One sentence on how ready the camera is for this shot."],
             "findings": [
@@ -267,6 +365,10 @@ public struct SettingsReview: Codable, Sendable, Equatable {
 
     public static let schemaInWords = """
         Reply with one JSON object and nothing else, with exactly these keys:
+        "approach" (string: two or three plain sentences on how to take this kind of photo),
+        "key_settings" (array of the three to five settings that matter most for this kind of shot, most important
+        first, each an object with "setting" (its name as listed, or another thing that matters, such as a tripod)
+        and "aim" (what to aim for, in a few words)),
         "summary" (string: one sentence on how ready the camera is for this shot),
         "findings" (array, most important first, at most 8, each an object with
         "setting" (the setting's name exactly as listed), "change_to" (what to set it to, in a few words),
@@ -306,19 +408,28 @@ public enum SettingsProblem: Error, Equatable, CustomStringConvertible {
 
 /// The prompt for a settings check.
 public enum SettingsPrompt {
-    public static let version = 1
+    /// 2: an overview first, with how to take this kind of photo and its key settings.
+    public static let version = 2
     public static let maxFindings = 8
+    public static let maxKeySettings = 5
 
     public static let system = """
         You check a Pentax camera's settings for the shot its owner is about to take. You get the settings the \
-        camera reports right now, read over USB, and what the owner plans to shoot. In "findings", list only the \
+        camera reports right now, read over USB, and what the owner plans to shoot. Start with an overview: \
+        "approach" is two or three plain sentences on how to take this kind of photo, such as the technique, the \
+        light and what matters most; "key_settings" lists the three to five settings that matter most for this \
+        kind of shot, most important first, each with "setting" (its name exactly as listed where it is one; it \
+        may also be something the list lacks, such as a tripod) and "aim" (what to aim for, in a few words, such \
+        as "f/8 to f/11" or "the lowest ISO"). Numbers in the overview are general guidance for this kind of \
+        shot. Where a key setting also has a finding, its aim agrees with that finding's "change_to". Don't \
+        describe the camera's current values in the overview; the app shows them. In "findings", list only the \
         settings that don't fit that shot or are worth a second look, most important first, at most 8. For each: \
         "setting" is the setting's name exactly as listed; "change_to" is what to set it to, in a few words, using \
         the camera's own names for options where you can (such as AF.C, Off or RAW); "why" is one or two plain \
         sentences on why it matters for this shot; "level" is "change" when it will likely spoil the shot and \
         "check" when it's only worth a look. Don't flag a setting that already fits, and don't suggest the value \
-        it already has. Don't repeat the current value in "why"; the app shows it. Use only numbers that are in \
-        the settings, the plan or that finding's "change_to". Lens, focal length and lens aperture range can't be \
+        it already has. Don't repeat the current value in "why"; the app shows it. In "why", use only numbers that \
+        are in the settings, the plan or that finding's "change_to". Lens, focal length and lens aperture range can't be \
         changed in the menus: flag them only as "check", with "change_to" naming what would suit the shot better. \
         In "summary", one sentence on how ready the camera is for the shot, with no numbers. If everything fits, \
         leave "findings" empty and say so in "summary".
@@ -359,7 +470,7 @@ public enum SettingsReviewer {
         let start = Date()
         while attempts < 2 {
             let base = SettingsPrompt.messages(plan: plan, camera: camera, inWords: !useSchema)
-            let request = ChatRequest(model: model, messages: base + extra, temperature: 0.2, maxTokens: 1200,
+            let request = ChatRequest(model: model, messages: base + extra, temperature: 0.2, maxTokens: 1600,
                                       jsonSchema: useSchema ? (name: "settings_review", schema: SettingsReview.schema) : nil)
             let reply: ChatReply
             do {
@@ -393,6 +504,7 @@ public enum SettingsReviewer {
                 let summary = checked.summaryProblem == nil ? review.summary.trimmingCharacters(in: .whitespacesAndNewlines) : ""
                 return .checked(SettingsCheckResult(
                     plan: plan, camera: camera,
+                    overview: overview(review, findings: checked.findings, camera: camera),
                     summary: summary.isEmpty ? defaultSummary(checked.findings) : summary,
                     findings: checked.findings, leftOut: leftOut, model: reply.model,
                     seconds: Date().timeIntervalSince(start)))
@@ -410,6 +522,33 @@ public enum SettingsReviewer {
         if findings.isEmpty { return "Nothing to change: the settings the app could read fit this shot." }
         return findings.contains(where: \.mustChange) ? "Change the settings marked below before you shoot."
             : "A few settings are worth a look before you shoot."
+    }
+
+    /// The overview, with each key setting the camera reported matched to its
+    /// value now and to any finding on it. Empty items and repeats are left
+    /// out. Nil when the model wrote none.
+    public static func overview(_ review: SettingsReview, findings: [SettingsFinding],
+                                camera: CameraSnapshot) -> SettingsOverview? {
+        let given = camera.known
+        var items: [SettingsOverview.KeySetting] = []
+        for item in review.keySettings where !item.setting.isEmpty {
+            var shown = SettingsOverview.KeySetting(name: item.setting, aim: item.aim, status: .notRead)
+            if let setting = given.first(where: { matches(item.setting, $0.key) }) {
+                shown.name = setting.name
+                shown.key = setting.key
+                shown.now = setting.value
+                if let finding = findings.first(where: { $0.key == setting.key }) {
+                    shown.status = finding.mustChange ? .change : .check
+                } else {
+                    shown.status = .fits
+                }
+            }
+            guard !items.contains(where: { simple($0.name) == simple(shown.name) }) else { continue }
+            items.append(shown)
+            if items.count == SettingsPrompt.maxKeySettings { break }
+        }
+        let overview = SettingsOverview(approach: review.approach, keySettings: items)
+        return overview.isEmpty ? nil : overview
     }
 
     /// The findings that pass the checks, and what was wrong with the rest.

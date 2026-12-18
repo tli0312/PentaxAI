@@ -124,7 +124,8 @@ struct SettingsCheckView: View {
     }
 }
 
-/// A finished check: the summary, each finding with its manual page, and the
+/// A finished check: first how to take this kind of photo and its key
+/// settings, then the summary and each finding with its manual page, and the
 /// settings that fit or couldn't be checked.
 private struct ResultView: View {
     let result: SettingsCheckResult
@@ -143,10 +144,16 @@ private struct ResultView: View {
                 Text("Read at \(result.camera.readAt.formatted(date: .omitted, time: .standard))")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let overview = result.overview {
+                OverviewCard(overview: overview)
+            }
             Label(result.summary, systemImage: result.findings.isEmpty ? "checkmark.circle.fill"
                   : (result.findings.contains(where: \.mustChange) ? "exclamationmark.circle.fill" : "info.circle.fill"))
                 .foregroundStyle(result.findings.isEmpty ? Color.green : Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
+            if result.overview != nil, !result.findings.isEmpty {
+                Text("Setting by setting").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            }
             ForEach(result.findings) { finding in
                 FindingCard(finding: finding, page: pages[finding.key], open: open, offer: offer(finding),
                             applied: applied.contains(finding.key), apply: { apply(finding) })
@@ -171,6 +178,61 @@ private struct ResultView: View {
                     Text(result.model).font(.caption2).foregroundStyle(.tertiary)
                 }
             }
+        }
+    }
+}
+
+/// How to take this kind of photo, then the settings that matter most for
+/// it: what to aim for, the camera's value now, and whether it fits or has a
+/// finding below.
+private struct OverviewCard: View {
+    let overview: SettingsOverview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !overview.approach.isEmpty {
+                Text("The approach").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text(overview.approach).fixedSize(horizontal: false, vertical: true)
+            }
+            if !overview.keySettings.isEmpty {
+                Text("Key settings").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    .padding(.top, overview.approach.isEmpty ? 0 : 4)
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
+                    ForEach(overview.keySettings) { item in
+                        GridRow {
+                            Text(item.name).fontWeight(.medium)
+                            Text(item.aim).fixedSize(horizontal: false, vertical: true)
+                            status(item)
+                        }
+                    }
+                }
+                .font(.callout)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.06)))
+    }
+
+    /// The camera's value now, and whether it fits or has a finding below.
+    @ViewBuilder
+    private func status(_ item: SettingsOverview.KeySetting) -> some View {
+        let now = item.now.map { "Now \($0)" } ?? ""
+        switch item.status {
+        case .fits:
+            Label(now.isEmpty ? "Fits" : now + ", fits", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .fixedSize(horizontal: false, vertical: true)
+        case .change:
+            Label(now.isEmpty ? "Change, see below" : now + ", change below", systemImage: "exclamationmark.circle.fill")
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        case .check:
+            Label(now.isEmpty ? "Worth a look below" : now + ", worth a look below", systemImage: "questionmark.circle.fill")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .notRead:
+            Text("")
         }
     }
 }

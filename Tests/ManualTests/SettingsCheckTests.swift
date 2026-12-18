@@ -57,7 +57,9 @@ final class SettingsCheckTests: XCTestCase {
         let inWords = SettingsPrompt.messages(plan: stars, camera: k1Snapshot(), inWords: true).last?.text ?? ""
         XCTAssertTrue(inWords.contains("\"findings\""))
         XCTAssertTrue(SettingsPrompt.system.contains("change_to"))
-        XCTAssertEqual(SettingsPrompt.version, 1)
+        XCTAssertEqual(SettingsPrompt.version, 2)
+        XCTAssertTrue(SettingsPrompt.system.contains("\"key_settings\""))
+        XCTAssertTrue(SettingsReview.schemaInWords.contains("\"approach\""))
     }
 
     func testEachFindingIsCheckedAgainstTheCamera() throws {
@@ -132,6 +134,8 @@ final class SettingsCheckTests: XCTestCase {
                                                  client: ScriptedChat([.success(#"{"summary": "", "findings": []}"#)]), timeout: 5)
         guard case .checked(let result) = fine else { return XCTFail("\(fine)") }
         XCTAssertTrue(result.findings.isEmpty)
+        // A reply with no overview still reads; there's just no overview.
+        XCTAssertTrue(result.overview == nil)
         XCTAssertEqual(result.summary, "Nothing to change: the settings the app could read fit this shot.")
         XCTAssertEqual(result.fits.count, camera.known.count)
         XCTAssertEqual(result.notChecked.map(\.name), ["AF area"])
@@ -173,5 +177,37 @@ final class SettingsCheckTests: XCTestCase {
         for key in CameraSetting.Key.allCases where ![.lens, .focalLength, .lensApertures].contains(key) {
             XCTAssertTrue(key.manualTerms != nil, "\(key) has no manual words")
         }
+    }
+
+    func testTheOverviewComesFirstWithEachKeySetting() async {
+        let camera = k1Snapshot()
+        let reply = #"""
+            {"approach": "Use a tripod, a wide aperture and a long exposure, and focus by hand on a bright star.",
+             "key_settings": [
+               {"setting": "Focus", "aim": "Manual focus on a bright star"},
+               {"setting": "Shake Reduction", "aim": "Off on a tripod"},
+               {"setting": "aperture", "aim": "Wide open, such as f/2.8"},
+               {"setting": "ISO", "aim": "A fixed ISO between 1600 and 6400"},
+               {"setting": "Tripod", "aim": "A sturdy one"},
+               {"setting": "focus", "aim": "Said twice"},
+               {"setting": "", "aim": "No name"}
+             ],
+             "summary": "Two settings need a look.",
+             "findings": [\#(srOff), \#(isoFixed)]}
+            """#
+        let outcome = await SettingsReviewer.review(plan: stars, camera: camera, model: "m",
+                                                    client: ScriptedChat([.success(reply)]), timeout: 5)
+        guard case .checked(let result) = outcome, let overview = result.overview else { return XCTFail("\(outcome)") }
+        XCTAssertTrue(overview.approach.hasPrefix("Use a tripod"))
+        // Five at most, with no empty or repeated items.
+        XCTAssertEqual(overview.keySettings.map(\.key), [.focus, .shakeReduction, .aperture, .iso, nil])
+        // The value now comes from the camera, and the status from the findings.
+        XCTAssertEqual(overview.keySettings.map(\.now), ["Manual focus (MF)", "On", "f/8", "ISO Auto", nil])
+        XCTAssertEqual(overview.keySettings.map(\.status), [.fits, .change, .fits, .check, .notRead])
+        XCTAssertEqual(overview.keySettings[2].name, CameraSetting.Key.aperture.name)
+        XCTAssertEqual(overview.keySettings[4].name, "Tripod")
+        // Numbers in the overview are general guidance, so they don't count against the review.
+        XCTAssertTrue(result.leftOut == nil)
+        XCTAssertEqual(result.findings.map(\.key), [.shakeReduction, .iso])
     }
 }

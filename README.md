@@ -59,6 +59,12 @@ server is off.
   the card says so and keeps the manual's steps. Drive, AF area and the
   other findings keep their manual steps as before. Press **Check Again**
   after applying to read the camera fresh.
+- **An overview first on Settings Check.** Each check now opens with how
+  to take this kind of photo, in two or three sentences, and its three to
+  five key settings: what to aim for, the camera's value now, and whether
+  it fits or has a finding below. The findings follow under "Setting by
+  setting". The key settings' values come from the camera, never from the
+  AI, and their aims are general guidance for the kind of shot.
 
 ## What's in 0.9
 
@@ -424,7 +430,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 167 tests passed`. The app lands in
+   The tests end with `All 168 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **Settings > AI Server**, choose
@@ -476,8 +482,8 @@ what you typed about the shot; each change's manual lookup is a manual
 question like any other. For a Live View Coach tip, it gets the live view
 frame (720 × 480, re-encoded so it carries no metadata), the readings, the
 camera model, the settings the app can name with the values each changeable
-one allows, the shooting mode, your notes for the coach and the last three
-tips. For a Photo Review, it gets
+one allows, the shooting mode, your notes for the coach and up to three
+of its last tips on the same view. For a Photo Review, it gets
 a copy of the photo you picked (resized to the image size in your AI server
 settings and re-encoded, so it carries no metadata), the readings, the
 settings from the photo's file (not its date or file name), the shooting

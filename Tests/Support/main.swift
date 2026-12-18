@@ -110,6 +110,7 @@ await runTest("SettingsCheckTests.testEachFindingIsCheckedAgainstTheCamera") { t
 await runTest("SettingsCheckTests.testAReviewGetsOneMoreTryThenKeepsWhatPasses") { await SettingsCheckTests().testAReviewGetsOneMoreTryThenKeepsWhatPasses() }
 await runTest("SettingsCheckTests.testEverythingFitsAndWhenThereIsNoReview") { await SettingsCheckTests().testEverythingFitsAndWhenThereIsNoReview() }
 await runTest("SettingsCheckTests.testEachChangeSearchesTheManualForItsSetting") { SettingsCheckTests().testEachChangeSearchesTheManualForItsSetting() }
+await runTest("SettingsCheckTests.testTheOverviewComesFirstWithEachKeySetting") { await SettingsCheckTests().testTheOverviewComesFirstWithEachKeySetting() }
 
 await runTest("LiveReadingsTests.testClippingAndBrightnessAreCounted") { LiveReadingsTests().testClippingAndBrightnessAreCounted() }
 await runTest("LiveReadingsTests.testOneClippedChannelCounts") { LiveReadingsTests().testOneClippedChannelCounts() }
