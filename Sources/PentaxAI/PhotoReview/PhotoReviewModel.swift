@@ -12,7 +12,7 @@ import ToolKit
 /// Photo Review: coaches any photo on this Mac, not just one just taken.
 /// Lists a folder (the capture folder unless you pick another), shows the
 /// picked photo with the settings from its file and readings worked out on
-/// the Mac, and asks the thinking model for a summary and up to five tips for
+/// the Mac, and asks the quick model for a summary and up to five tips for
 /// the next shot. A RAW file is read from the preview the camera put inside
 /// it, not decoded. A tip's setting is advice; it becomes an Apply button
 /// only when the camera the photo came from is connected, and the camera
@@ -79,8 +79,8 @@ final class PhotoReviewModel: ObservableObject {
     /// Long edge of the picture kept on screen and sent on (scaled again to
     /// the server's picture size).
     static let previewEdge = 1600
-    /// How long one request may take: the thinking model reasons first.
-    static let timeout: TimeInterval = AIClient.carefulTimeout
+    /// How long one request may take: a review is longer than a live view tip.
+    static let timeout: TimeInterval = AIClient.quickTimeout * 2
     /// When the server has a problem, the app asks again by itself, waiting
     /// a little longer each time, up to this many tries in all (about six
     /// minutes of waiting), then shows what went wrong.
@@ -261,10 +261,9 @@ final class PhotoReviewModel: ObservableObject {
             state = .failed(why)
             return
         }
-        // The thinking model gives fuller coaching; the quick one stands in
-        // when no thinking model is chosen.
-        let careful = profile.carefulModel.trimmingCharacters(in: .whitespaces)
-        let model = careful.isEmpty ? profile.quickModel.trimmingCharacters(in: .whitespaces) : careful
+        // The quick model: a thinking model's fuller answer took too long to
+        // wait for. The prompt asks for the fuller review either way.
+        let model = profile.quickModel.trimmingCharacters(in: .whitespaces)
         let id = UUID()
         requestID = id
         state = .asking(model: model, attempt: 1)

@@ -16,8 +16,7 @@ server is off.
   **Photo Review** (new) and **Settings Check** (as before, now last).
 - **Photo Review.** Pick any photo in a folder on your Mac and press
   **Review** for a few sentences on the photo and up to five tips for the
-  next shot, from your thinking model (the quick model stands in when no
-  thinking model is chosen). The review uses the photo, readings worked out on your Mac from a
+  next shot, from your quick model. The review uses the photo, readings worked out on your Mac from a
   720-pixel copy of it (clipping, brightness, focus, tilt and stars, as in
   live view), and the settings in its file (lens, focal length, exposure
   mode, aperture, shutter speed, ISO, exposure compensation, metering, white
@@ -37,8 +36,8 @@ server is off.
   - Each review is saved on this Mac with your thumbs up or down, so a photo
     you open again shows its last review. **Review Again** asks for a new one.
 - **More kinds of photography.** Under the five shooting types on Live View
-  and Photo Review, a second row adds Sports, Street, B&W, Indoor, Wildlife
-  and Studio, each with its own note to the AI on what matters in that kind
+  and Photo Review, a second row adds Sports, Street, B&W, Wildlife and
+  Studio, each with its own note to the AI on what matters in that kind
   of photo.
 - **Choose where Take Picture saves.** The Live View tab shows the capture
   folder under Take Picture, with a **Folder** menu to change it, go back to

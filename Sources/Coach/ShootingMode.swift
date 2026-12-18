@@ -3,15 +3,15 @@ import Foundation
 /// What you're shooting. It changes what the coach watches: Astro doesn't
 /// care about dark clipping and watches star size, Macro watches how much of
 /// the frame is sharp. Live view and Photo Review show the first five on one
-/// row and the rest on a second.
+/// row and five more on a second, so the two rows line up.
 public enum ShootingMode: String, Sendable, CaseIterable, Identifiable, Codable {
     case general, landscape, astro, macro, portrait
-    case sports, street, blackAndWhite, indoor, wildlife, studio
+    case sports, street, blackAndWhite, wildlife, studio
 
     /// The first row.
     public static let firstRow: [ShootingMode] = [.general, .landscape, .astro, .macro, .portrait]
     /// The second row.
-    public static let secondRow: [ShootingMode] = [.sports, .street, .blackAndWhite, .indoor, .wildlife, .studio]
+    public static let secondRow: [ShootingMode] = [.sports, .street, .blackAndWhite, .wildlife, .studio]
 
     public var id: String { rawValue }
 
@@ -25,7 +25,6 @@ public enum ShootingMode: String, Sendable, CaseIterable, Identifiable, Codable 
         case .sports: return "Sports"
         case .street: return "Street"
         case .blackAndWhite: return "B&W"
-        case .indoor: return "Indoor"
         case .wildlife: return "Wildlife"
         case .studio: return "Studio"
         }
@@ -42,7 +41,6 @@ public enum ShootingMode: String, Sendable, CaseIterable, Identifiable, Codable 
         case .sports: return "sports: a fast subject frozen sharp at the peak of the action, the subject placed well in the frame"
         case .street: return "street photography: candid moments of people in public, timing and composition matter more than perfect technique"
         case .blackAndWhite: return "black and white: tones, contrast, light and shape matter, not colour; white balance matters little"
-        case .indoor: return "indoors in available light: little light, so balance shutter speed, aperture and ISO against blur and noise; mixed light can tint colours"
         case .wildlife: return "wildlife: an animal, often at a distance with a long lens; the eye sharp, a fast enough shutter for movement and the lens length"
         case .studio: return "studio: controlled lighting, often flash; even exposure, catchlights, the background and how the light shapes the subject"
         }

@@ -392,7 +392,8 @@ final class PhotoReviewerTests: XCTestCase {
 
     func testTheNewKindsOfPhotographyReachThePrompt() {
         XCTAssertEqual(ShootingMode.firstRow.count + ShootingMode.secondRow.count, ShootingMode.allCases.count)
-        XCTAssertEqual(ShootingMode.secondRow.map(\.name), ["Sports", "Street", "B&W", "Indoor", "Wildlife", "Studio"])
+        XCTAssertEqual(ShootingMode.firstRow.count, ShootingMode.secondRow.count)
+        XCTAssertEqual(ShootingMode.secondRow.map(\.name), ["Sports", "Street", "B&W", "Wildlife", "Studio"])
         var input = photoInput()
         input.mode = .wildlife
         XCTAssertTrue(PhotoReviewPrompt.userText(input, inWords: false).contains("Shooting: wildlife"))

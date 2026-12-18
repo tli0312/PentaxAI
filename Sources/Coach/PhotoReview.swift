@@ -191,10 +191,10 @@ public struct PhotoReviewReply: Codable, Sendable, Equatable {
 
 /// The review's prompt.
 public enum PhotoReviewPrompt {
-    /// 2: the thinking model, a longer summary and up to five tips.
+    /// 2: a longer summary and up to five tips.
     public static let version = 2
-    /// Room for a thinking model's reasoning as well as the review.
-    public static let maxTokens = 4000
+    /// Room for the fuller review, and for a model that thinks before it answers.
+    public static let maxTokens = 2000
 
     public static func system(cameraLists: Bool) -> String {
         let values = cameraLists
