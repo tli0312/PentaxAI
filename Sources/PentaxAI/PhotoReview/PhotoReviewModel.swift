@@ -112,13 +112,22 @@ final class PhotoReviewModel: ObservableObject {
 
     // MARK: Folder
 
-    /// Lists the folder again, keeping the photo on screen.
+    /// Lists the folder again. Like a tether viewer, it shows the newest
+    /// photo when none is picked yet or a new one has arrived since the last
+    /// look, such as one Take Picture just saved; otherwise the photo on
+    /// screen stays.
     func refresh() {
         let folder = self.folder
         Task {
             let list = await Task.detached(priority: .userInitiated) { PhotoFile.list(folder) }.value
             guard folder == self.folder else { return }
+            let known = Set(photos.map(\.url))
+            let hadList = !photos.isEmpty
             photos = list
+            guard let newest = list.first else { return }
+            if selection != newest.url, selection == nil || (hadList && !known.contains(newest.url)) {
+                selection = newest.url
+            }
         }
     }
 

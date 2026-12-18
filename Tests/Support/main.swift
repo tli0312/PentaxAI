@@ -122,6 +122,7 @@ await runTest("CoachChangeTests.testChangesAreFoundOnTheCamerasOwnList") { try C
 await runTest("CoachChangeTests.testAChangeTheCameraDoesNotListIsRefused") { CoachChangeTests().testAChangeTheCameraDoesNotListIsRefused() }
 await runTest("CoachChangeTests.testApplyChecksTheCameraAsItIsNow") { try CoachChangeTests().testApplyChecksTheCameraAsItIsNow() }
 await runTest("CoachTipTests.testThePromptCarriesReadingsAndRangesButNoCodes") { CoachTipTests().testThePromptCarriesReadingsAndRangesButNoCodes() }
+await runTest("CoachTipTests.testThePromptLeadsWithTheProblemsTheAppFound") { CoachTipTests().testThePromptLeadsWithTheProblemsTheAppFound() }
 await runTest("CoachTipTests.testRepliesAreReadWithWordsAroundThem") { try CoachTipTests().testRepliesAreReadWithWordsAroundThem() }
 await runTest("CoachTipTests.testAGoodTipComesWithItsChange") { await CoachTipTests().testAGoodTipComesWithItsChange() }
 await runTest("CoachTipTests.testANumberFromNowhereGetsOneMoreTry") { await CoachTipTests().testANumberFromNowhereGetsOneMoreTry() }

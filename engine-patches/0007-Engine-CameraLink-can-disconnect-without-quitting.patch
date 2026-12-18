@@ -1,0 +1,53 @@
+From 69e1e5d2e243e064a8932baf57a7816174118054 Mon Sep 17 00:00:00 2001
+From: Tong Li <4845462+tli0312@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 05:42:09 +0000
+Subject: [PATCH] Engine: CameraLink can disconnect without quitting
+
+Apps on the engine get the same Disconnect as PentaxUtility's Camera menu:
+the camera leaves live view and Pentax control mode and the session closes,
+and Reconnect connects again.
+---
+ Sources/ToolKit/CameraLink.swift | 27 +++++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/Sources/ToolKit/CameraLink.swift b/Sources/ToolKit/CameraLink.swift
+index c8011ce..4da7ef4 100644
+--- a/Sources/ToolKit/CameraLink.swift
++++ b/Sources/ToolKit/CameraLink.swift
+@@ -380,6 +380,33 @@ public final class CameraLink: ObservableObject {
+         }
+     }
+ 
++    /// Leaves live view and Pentax control mode and lets go of the camera
++    /// without quitting, as CameraSession's Disconnect does. `reconnect()`
++    /// connects again.
++    public func disconnect() {
++        record("Disconnecting")
++        problem = nil
++        let oldTask = engineTask
++        let oldEngine = engine
++        engine = nil
++        generation += 1
++        Task { @MainActor in
++            await oldEngine?.stop()
++            _ = await oldTask?.value
++            self.browser?.closeSession()
++            // The engine's own stopped event is from the old generation and
++            // is ignored, so clear what it would have.
++            self.liveViewActive = false
++            self.captureState = .idle
++            self.controls = []
++            self.conditions = nil
++            self.properties = [:]
++            self.settingsReadAt = nil
++            self.mode = .stopped
++            self.statusText = "Disconnected. Choose Camera > Reconnect to connect again."
++        }
++    }
++
+     /// Leaves live view and vendor mode before the app quits, so the camera
+     /// goes back to normal. Gives up after 4 seconds.
+     public func shutdown(then done: @escaping @MainActor () -> Void) {
+-- 
+2.43.0
+

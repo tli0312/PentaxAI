@@ -35,6 +35,18 @@ server is off.
     time, for up to ten tries, and only then shows what went wrong.
   - Each review is saved on this Mac with your thumbs up or down, so a photo
     you open again shows its last review. **Review Again** asks for a new one.
+- **Photo Review follows new photos.** It opens on the newest photo in its
+  folder, and moves to a photo Take Picture just saved, like a tether
+  viewer. A photo you pick stays on screen until the next new one.
+- **Camera > Disconnect.** As in PentaxUtility: the camera leaves live view
+  and Pentax control mode and is let go without quitting the app. Camera >
+  Reconnect connects again. This needs engine patch 0007 (see Setting up).
+- **Steadier live view tips.** The coach is now told the problems the app
+  found (the same warnings as on screen) and deals with the most important
+  one; with none, it doesn't invent an exposure or focus problem. It keeps
+  to its last tip while that still applies, never reverses a setting it just
+  suggested unless a warning now points the other way, and answers the same
+  way each time for the same view.
 - **More kinds of photography.** Under the five shooting types on Live View
   and Photo Review, a second row adds Sports, Street, B&W, Wildlife and
   Studio, each with its own note to the AI on what matters in that kind
@@ -294,6 +306,14 @@ itself is never needed.
    git am ../PentaxAI/engine-patches/0004-Engine-live-view-frames-and-white-balance-for-other-.patch
    git am ../PentaxAI/engine-patches/0005-Engine-photos-autofocus-and-focus-moves-for-other-ap.patch
    git am ../PentaxAI/engine-patches/0006-Engine-name-the-session-log-after-the-app-it-runs-in.patch
+   swift run RunTests
+   ```
+   PentaxUtility 1.0.1 and later already has 0003 to 0006. PentaxAI 0.7's
+   Camera > Disconnect also needs 0007, which isn't in PentaxUtility yet:
+   ```sh
+   cd ~/Code/PentaxUtility
+   git switch -c engine-disconnect
+   git am ../PentaxAI/engine-patches/0007-Engine-CameraLink-can-disconnect-without-quitting.patch
    swift run RunTests
    ```
    The tests end with `All 147 tests passed`.
