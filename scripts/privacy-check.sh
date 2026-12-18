@@ -54,7 +54,9 @@ while IFS= read -r file; do
         report "$file: email address $mail"
     done < <(grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' <<<"$content" | sort -u)
 
-    if grep -qE '/Users/[A-Za-z0-9._-]+/' <<<"$content" && ! grep -qE '/Users/<' <<<"$content"; then
+    # "/Users/<name>/" never matches, since "<" isn't a name character, so a
+    # file that shows the placeholder is still checked for real home folders.
+    if grep -qE '/Users/[A-Za-z0-9._-]+/' <<<"$content"; then
         report "$file: a /Users/<name>/ folder path"
     fi
 

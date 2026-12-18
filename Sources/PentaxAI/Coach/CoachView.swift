@@ -64,7 +64,7 @@ struct CoachView: View {
             HStack {
                 // The page's description is a tooltip: as a wrapping
                 // paragraph here it left the whole window blank on
-                // macOS 26 (Tong's runs pinned it to that one Text).
+                // macOS 26 (test runs pinned it to that one Text).
                 Text("Live View").font(.title2.weight(.semibold))
                     .help(Self.about)
                 Spacer()
