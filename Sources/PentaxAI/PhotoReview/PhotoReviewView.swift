@@ -69,6 +69,7 @@ struct PhotoReviewView: View {
             .labelsHidden()
             .frame(maxWidth: 520)
             .help("What the photo is of. It changes what the readings watch and what the AI looks for.")
+            GuideRow(mode: model.mode)
             HStack(spacing: 8) {
                 Image(systemName: "folder").foregroundStyle(.secondary)
                 Text(FolderText.short(model.folder))
@@ -279,7 +280,8 @@ struct PhotoReviewView: View {
 
     private func footer(_ review: PhotoReview) -> String {
         let time = review.at.formatted(date: .abbreviated, time: .shortened)
-        return String(format: "%@, %.1f s, %@%@", review.model, review.seconds, time, review.sawPicture ? "" : ", without the picture")
+        return String(format: "%@, %.1f s, %@%@%@", review.model, review.seconds, time, review.sawPicture ? "" : ", without the picture",
+                      review.guide.map { ", \($0)" } ?? "")
     }
 
     private func thumb(useful: Bool) -> some View {

@@ -9,6 +9,40 @@ or LM Studio. You enter its address, key and model names in the app; none of
 them are written into the code. Every test still shows its numbers when the
 server is off.
 
+## What's in 0.8
+
+- **A studio guide for the coach.** When Studio is picked, Live View and
+  Photo Review send the AI a guide to studio photography with every tip and
+  review: how to read the lighting pattern (loop, Rembrandt, butterfly,
+  split, broad and short) from the nose shadow and the catchlights and how to
+  move the key light to get each one, hard and soft light and the key to fill
+  ratio, the common faults (hot spots, double catchlights, glasses glare,
+  shadows on the backdrop, a missed eye), pose and framing, the settings that
+  matter with flash, and a few example tips and reviews that set the tone.
+  Nothing changes on the AI server.
+- **The guide is a plain text file you can edit.** It ships as
+  `Resources/Guides/studio.md`. **Edit Guide**, under the shooting types when
+  Studio is picked, opens your own copy in a text editor (in
+  `~/Library/Application Support/PentaxAI/Guides`), and the coach uses it
+  from the next tip or review on; **Use Built-in** moves your copy to the
+  Trash. Each tip and review says which guide it had. The guide's
+  "# Live View" section goes only with live view tips, its "# Photo Review"
+  section only with reviews, and everything else with both.
+- **Studio with flash.** The app reads how a studio shot is lit: in live
+  view from the camera's exposure mode (M, X or B means flash; P, Av, Tv, Sv
+  or TAv means continuous light), in Photo Review from the file (the flash
+  fired, or manual exposure). With flash, the live view shows only the
+  modelling lamps, so it sticks to pose, framing, focus on the near eye and
+  where the key light is, with no clipping warnings; and neither tab suggests
+  exposure compensation or ISO, only aperture, a shutter at or below the
+  flash sync speed, and white balance. Photo Review coaches the light on test
+  shots, saying which light to move and which way, or by how many stops to
+  change its power.
+- **A "light" kind of tip.** Tips about where the lights are placed are
+  marked as light tips.
+- Saved reviews from 0.7 aren't reused, since the prompt changed; press
+  **Review** again.
+
 ## What's in 0.7
 
 - **AI Coach.** The Live View section is now called **AI Coach**, with three
@@ -318,7 +352,7 @@ itself is never needed.
    bash scripts/build-app.sh
    swift run PentaxAITests
    ```
-   The tests end with `All 113 tests passed`. The app lands in
+   The tests end with `All 153 tests passed`. The app lands in
    `build/PentaxAI.app`. The first build also compiles
    LibRaw from PentaxUtility, so it takes a few minutes longer.
 3. Start it with `open build/PentaxAI.app`, open **Settings > AI Server**, choose
@@ -409,7 +443,10 @@ be searched.
   to ask, the settings a tip may suggest, and the saved sessions; and for
   Photo Review, the settings read from a photo's file, the previews and raw
   frames found inside a RAW file, the review's prompt and checks, and the
-  saved reviews.
+  saved reviews; and the guides for each kind of photography, with how a
+  studio is lit.
+- `Resources/Guides`: the coach's guide for each kind of photography, plain
+  text that `scripts/build-app.sh` copies into the app.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
   sidebar's four sections (AI Coach with Live View, horizon from Vision,
   Photo Review and Settings Check; Camera Report; Manual Helper; Settings

@@ -138,6 +138,14 @@ await runTest("CoachSchedulerTests.testSessionsAreSavedWithTheirRatings") { try 
 await runTest("PhotoExifTests.testSettingsAreReadFromImageIOsKeys") { PhotoExifTests().testSettingsAreReadFromImageIOsKeys() }
 await runTest("PhotoExifTests.testValuesAreWrittenTheWayPhotographersSayThem") { PhotoExifTests().testValuesAreWrittenTheWayPhotographersSayThem() }
 await runTest("RawFileContentsTests.testPreviewsAndPixelShiftFramesAreFoundInBothByteOrders") { RawFileContentsTests().testPreviewsAndPixelShiftFramesAreFoundInBothByteOrders() }
+await runTest("CoachGuideTests.testTheGuideIsSplitBetweenLiveViewAndPhotoReview") { CoachGuideTests().testTheGuideIsSplitBetweenLiveViewAndPhotoReview() }
+await runTest("CoachGuideTests.testYourCopyWinsOverTheBuiltInOne") { try CoachGuideTests().testYourCopyWinsOverTheBuiltInOne() }
+await runTest("CoachGuideTests.testATooLargeGuideIsNotSent") { try CoachGuideTests().testATooLargeGuideIsNotSent() }
+await runTest("CoachGuideTests.testEveryKindShipsAGuideThatFitsBothUses") { try CoachGuideTests().testEveryKindShipsAGuideThatFitsBothUses() }
+await runTest("CoachGuideTests.testStudioLightIsReadFromTheCameraAndTheFile") { CoachGuideTests().testStudioLightIsReadFromTheCameraAndTheFile() }
+await runTest("CoachGuideTests.testStudioLiveViewUnderFlashSticksToPoseAndLight") { CoachGuideTests().testStudioLiveViewUnderFlashSticksToPoseAndLight() }
+await runTest("CoachGuideTests.testStudioUnderContinuousLightKeepsEveryTip") { CoachGuideTests().testStudioUnderContinuousLightKeepsEveryTip() }
+await runTest("CoachGuideTests.testStudioPhotoReviewCoachesTheLight") { await CoachGuideTests().testStudioPhotoReviewCoachesTheLight() }
 await runTest("RawFileContentsTests.testBrokenFilesGiveNothingAndNeverLoop") { RawFileContentsTests().testBrokenFilesGiveNothingAndNeverLoop() }
 await runTest("RawFileContentsTests.testOnlyPicturesCountAsPreviews") { RawFileContentsTests().testOnlyPicturesCountAsPreviews() }
 await runTest("RawFileContentsTests.testTheFolderListsPhotosNewestFirst") { try RawFileContentsTests().testTheFolderListsPhotosNewestFirst() }

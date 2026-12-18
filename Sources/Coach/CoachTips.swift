@@ -17,9 +17,14 @@ public struct CoachInput: Sendable {
     public var preferences: String
     /// The live view frame as a JPEG, or nil to send none.
     public var frame: Data?
+    /// The guide for this kind of photography, as sent for live view, and
+    /// its label. Nil when this kind has none.
+    public var guide: String?
+    public var guideLabel: String?
 
     public init(body: String, mode: ShootingMode, readings: LiveReadings, settings: [CameraSetting],
-                controls: [CoachControl], recentTips: [String] = [], preferences: String = "", frame: Data? = nil) {
+                controls: [CoachControl], recentTips: [String] = [], preferences: String = "", frame: Data? = nil,
+                guide: CoachGuide? = nil) {
         self.body = body
         self.mode = mode
         self.readings = readings
@@ -28,7 +33,16 @@ public struct CoachInput: Sendable {
         self.recentTips = recentTips
         self.preferences = preferences
         self.frame = frame
+        self.guide = guide.map { $0.text(for: .liveView) }
+        self.guideLabel = guide?.label
     }
+
+    /// How a studio is lit, from the camera's exposure mode; nil outside Studio.
+    public var studioLight: StudioLight? { mode == .studio ? StudioLight.from(settings: settings) : nil }
+
+    /// The settings the coach may suggest: all five, but no exposure
+    /// compensation or ISO in a studio lit by flash.
+    public var settingKeys: [CoachControl.Key] { studioLight?.settingKeys ?? CoachControl.Key.allCases }
 }
 
 /// One tip as shown. A suggested change is shown only once the app has
@@ -36,7 +50,7 @@ public struct CoachInput: Sendable {
 /// unless you press Apply.
 public struct CoachTip: Sendable, Equatable, Codable, Identifiable {
     public enum Priority: String, Sendable, Codable, CaseIterable {
-        case exposure, focus, composition, stability
+        case exposure, focus, composition, stability, light
         /// Nothing needs changing. Written "none" by the model.
         case fine = "none"
     }
@@ -54,9 +68,12 @@ public struct CoachTip: Sendable, Equatable, Codable, Identifiable {
     public var seconds: Double
     /// False when the server refused the picture and the tip came from the readings alone.
     public var sawPicture: Bool
+    /// The guide sent with it, such as "Studio guide, built in".
+    public var guide: String?
 
     public init(id: UUID = UUID(), at: Date = Date(), mode: ShootingMode, tip: String, reason: String, priority: Priority,
-                change: CoachChange?, changeNote: String?, model: String, seconds: Double, sawPicture: Bool) {
+                change: CoachChange?, changeNote: String?, model: String, seconds: Double, sawPicture: Bool,
+                guide: String? = nil) {
         self.id = id
         self.at = at
         self.mode = mode
@@ -68,6 +85,7 @@ public struct CoachTip: Sendable, Equatable, Codable, Identifiable {
         self.model = model
         self.seconds = seconds
         self.sawPicture = sawPicture
+        self.guide = guide
     }
 }
 
@@ -113,26 +131,43 @@ public struct CoachReply: Codable, Sendable, Equatable {
         return s.isEmpty || s == "none" || s == "null"
     }
 
-    public static let schema: JSONValue = [
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["tip", "reason", "priority", "setting", "value"],
-        "properties": [
-            "tip": ["type": "string", "description": "One short, specific sentence, under 20 words."],
-            "reason": ["type": "string", "description": "The reading or what the picture shows that the tip is based on, in a few words."],
-            "priority": ["type": "string", "enum": ["exposure", "focus", "composition", "stability", "none"]],
-            "setting": ["type": "string",
-                        "enum": ["none", "Exposure compensation", "Aperture", "Shutter speed", "ISO", "White balance"]],
-            "value": ["type": "string", "description": "The new value for that setting, or empty when setting is none."],
-        ],
-    ]
+    public static let schema = makeSchema(settings: CoachControl.Key.allCases)
 
-    public static let schemaInWords = """
+    /// The priorities the model may write.
+    public static let priorities = ["exposure", "focus", "composition", "stability", "light", "none"]
+
+    /// The values "setting" may take: "none" and the settings that may change.
+    public static func settingNames(_ keys: [CoachControl.Key]) -> [String] {
+        ["none"] + CoachControl.Key.allCases.filter { keys.contains($0) }.map(\.name)
+    }
+
+    public static func makeSchema(settings keys: [CoachControl.Key]) -> JSONValue {
+        let priorityList: JSONValue = .array(priorities.map { JSONValue.string($0) })
+        let settingList: JSONValue = .array(settingNames(keys).map { JSONValue.string($0) })
+        return [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tip", "reason", "priority", "setting", "value"],
+            "properties": [
+                "tip": ["type": "string", "description": "One short, specific sentence, under 20 words."],
+                "reason": ["type": "string", "description": "The reading or what the picture shows that the tip is based on, in a few words."],
+                "priority": ["type": "string", "enum": priorityList],
+                "setting": ["type": "string", "enum": settingList],
+                "value": ["type": "string", "description": "The new value for that setting, or empty when setting is none."],
+            ],
+        ]
+    }
+
+    public static let schemaInWords = makeSchemaInWords(settings: CoachControl.Key.allCases)
+
+    public static func makeSchemaInWords(settings keys: [CoachControl.Key]) -> String {
+        """
         Reply with one JSON object and nothing else, with exactly these keys: "tip" (one short sentence), \
-        "reason" (a few words), "priority" ("exposure", "focus", "composition", "stability" or "none"), \
-        "setting" ("none", "Exposure compensation", "Aperture", "Shutter speed", "ISO" or "White balance") and \
+        "reason" (a few words), "priority" (\(CoachWords.or(priorities))), \
+        "setting" (\(CoachWords.or(settingNames(keys)))) and \
         "value" (the new value, or "" when setting is "none").
         """
+    }
 
     /// Reads a reply: a JSON object on its own, in a ```json block, or with words around it.
     public static func decode(_ text: String) throws -> CoachReply {
@@ -162,8 +197,10 @@ public enum CoachProblem: Error, Equatable, CustomStringConvertible {
 /// The coach's prompt.
 public enum CoachPrompt {
     /// 2: the problems the app found lead the tip, and the coach keeps to
-    /// its last tip unless something changed.
-    public static let version = 2
+    /// its last tip unless something changed. 3: a kind of photography's
+    /// guide goes with it (Studio's), and a studio lit by flash gets no
+    /// exposure compensation or ISO tips.
+    public static let version = 3
     /// Tips are short, so they arrive in well under a second of writing time.
     public static let maxTokens = 160
 
@@ -180,19 +217,26 @@ public enum CoachPrompt {
         +0.3 EV right after -0.3 EV) unless a problem the app found now points the other way. "tip": one short, \
         specific sentence under 20 words, such as \
         "Sky is clipping, try -0.7 EV" or "Level the horizon, it drops to the right". "reason": the reading or what \
-        the picture shows that the tip rests on, in a few words. "priority": exposure, focus, composition or \
-        stability, or "none" when nothing needs changing; then say briefly that it looks right. If the tip changes \
+        the picture shows that the tip rests on, in a few words. "priority": exposure, focus, composition, \
+        stability or light (where the lights are placed), or "none" when nothing needs changing; then say briefly \
+        that it looks right. If the tip changes \
         exposure compensation, aperture, shutter speed, ISO or white balance, put that setting in "setting" and the \
         new value in "value", only for a setting marked changeable and only a value inside its listed range; \
         otherwise "setting" is "none" and "value" is "". Never suggest taking the photo for them. Use only numbers \
         that are in the readings, the settings or your "value". Follow the photographer's own notes.
         """
 
+    /// The system text, with the guide for this kind of photography after it.
+    public static func systemText(_ input: CoachInput) -> String {
+        guard let guide = input.guide, !guide.isEmpty else { return system }
+        return system + "\n\n" + CoachWords.guideIntro(input.mode) + "\n\n" + guide
+    }
+
     /// The settings the model sees: the ones the app can name, without
     /// codes, serial numbers or file names, then what can change and its range.
     public static func settingsText(_ input: CoachInput) -> String {
         var lines = input.settings.filter(\.known).map { "- \($0.name): \($0.value)" }
-        for control in input.controls {
+        for control in input.controls where input.settingKeys.contains(control.key) {
             guard let first = control.options.first?.label, let last = control.options.last?.label else { continue }
             let range = control.key == .whiteBalance
                 ? control.options.map(\.label).joined(separator: ", ")
@@ -205,22 +249,24 @@ public enum CoachPrompt {
 
     public static func userText(_ input: CoachInput, inWords: Bool) -> String {
         var text = "Camera: \(input.body)\n"
-        text += "Shooting: \(input.mode.promptText)\n\n"
-        text += "Readings from this live view frame:\n"
+        text += "Shooting: \(input.mode.promptText)\n"
+        if let light = input.studioLight { text += light.promptLine(liveView: true) + "\n" }
+        text += "\nReadings from this live view frame:\n"
         text += CoachText.lines(input.readings, mode: input.mode).map { "- " + $0 }.joined(separator: "\n") + "\n\n"
         // The same checks as the warnings on screen, so the tip and the
         // warnings agree, and small changes in the readings don't flip it.
-        let problems = CoachWarnings.make(input.readings, mode: input.mode).map(\.text)
+        let problems = CoachWarnings.make(input.readings, mode: input.mode, studioLight: input.studioLight).map(\.text)
         text += "Problems the app found:\n"
-        text += problems.isEmpty ? "- None: exposure, focus and level are within the limits.\n\n"
-                                 : problems.map { "- " + $0 }.joined(separator: "\n") + "\n\n"
+        let none = input.studioLight == .strobes ? "- None: focus and level are within the limits (exposure isn't judged from live view under flash).\n\n"
+                                                 : "- None: exposure, focus and level are within the limits.\n\n"
+        text += problems.isEmpty ? none : problems.map { "- " + $0 }.joined(separator: "\n") + "\n\n"
         text += "The camera's settings right now:\n" + settingsText(input) + "\n"
         let notes = input.preferences.trimmingCharacters(in: .whitespacesAndNewlines)
         if !notes.isEmpty { text += "\nThe photographer's own notes: \(notes)\n" }
         if !input.recentTips.isEmpty {
             text += "\nYour last tips, newest first (the first is on screen now):\n" + input.recentTips.prefix(3).map { "- " + $0 }.joined(separator: "\n") + "\n"
         }
-        if inWords { text += "\n" + CoachReply.schemaInWords }
+        if inWords { text += "\n" + CoachReply.makeSchemaInWords(settings: input.settingKeys) }
         return text
     }
 
@@ -228,7 +274,7 @@ public enum CoachPrompt {
         var parts: [ChatMessage.Part] = []
         if picture, let frame = input.frame { parts.append(.jpeg(frame)) }
         parts.append(.text(userText(input, inWords: inWords)))
-        return [ChatMessage(.system, system), ChatMessage(.user, parts: parts)]
+        return [ChatMessage(.system, systemText(input)), ChatMessage(.user, parts: parts)]
     }
 }
 
@@ -250,7 +296,7 @@ public enum CoachTipper {
         while attempts < 2 {
             let request = ChatRequest(model: model, messages: CoachPrompt.messages(input, picture: usePicture, inWords: !useSchema) + extra,
                                       temperature: 0, maxTokens: CoachPrompt.maxTokens,
-                                      jsonSchema: useSchema ? (name: "coach_tip", schema: CoachReply.schema) : nil)
+                                      jsonSchema: useSchema ? (name: "coach_tip", schema: CoachReply.makeSchema(settings: input.settingKeys)) : nil)
             let reply: ChatReply
             do {
                 reply = try await client.chat(request, timeout: timeout)
@@ -272,7 +318,7 @@ public enum CoachTipper {
                 return .tip(CoachTip(mode: input.mode, tip: checked.reply.tip, reason: checked.reply.reason,
                                      priority: CoachTip.Priority(rawValue: checked.reply.priority) ?? CoachTip.Priority.fine,
                                      change: checked.change, changeNote: checked.changeNote, model: reply.model,
-                                     seconds: Date().timeIntervalSince(start), sawPicture: usePicture))
+                                     seconds: Date().timeIntervalSince(start), sawPicture: usePicture, guide: input.guideLabel))
             case .failure(let problem):
                 lastProblem = problem.description
                 extra = [
@@ -299,10 +345,15 @@ public enum CoachTipper {
             return .failure(.notJSON)
         }
         var given = CoachNumbers.find(in: CoachPrompt.userText(input, inWords: inWords))
+        // The guide's numbers count as given: the sync speed, a 3:1 ratio.
+        if let guide = input.guide { given += CoachNumbers.find(in: guide) }
         if !reply.noChange { given += CoachNumbers.find(in: reply.value) }
         let unknown = CoachNumbers.unknown(in: reply.tip + " " + reply.reason, given: given)
         if !unknown.isEmpty { return .failure(.newNumbers(unknown)) }
         guard !reply.noChange else { return .success(Checked(reply: reply, change: nil, changeNote: nil)) }
+        if let key = CoachControl.Key(name: reply.setting), !input.settingKeys.contains(key) {
+            return .success(Checked(reply: reply, change: nil, changeNote: CoachWords.notUnderFlash(key)))
+        }
         switch CoachChanges.resolve(setting: reply.setting, value: reply.value, controls: input.controls) {
         case .success(let change):
             return .success(Checked(reply: reply, change: change, changeNote: nil))
@@ -337,5 +388,30 @@ public enum CoachNumbers {
             out.append(n)
         }
         return out
+    }
+}
+
+/// Words shared by the live view coach and Photo Review.
+public enum CoachWords {
+    /// "\"a\", \"b\" or \"c\"".
+    public static func or(_ words: [String]) -> String {
+        let quoted = words.map { "\"\($0)\"" }
+        guard quoted.count > 1 else { return quoted.first ?? "" }
+        return quoted.dropLast().joined(separator: ", ") + " or " + quoted.last!
+    }
+
+    /// What the model is told before a guide.
+    public static func guideIntro(_ mode: ShootingMode) -> String {
+        """
+        The photographer's guide for \(mode.name.lowercased()) photography follows. Use it to judge the picture and \
+        to word your advice, and follow it where it says what to leave out. Its examples show the tone and depth \
+        wanted; don't copy them unless they fit this picture. Where the guide and the rules above differ on the \
+        reply's form, the rules above win.
+        """
+    }
+
+    /// Why a setting isn't offered in a studio lit by flash.
+    public static func notUnderFlash(_ key: CoachControl.Key) -> String {
+        "Its \(CoachChangeProblem.lower(key.name)) change wasn't offered: with flash, the light's power and the aperture set the exposure."
     }
 }

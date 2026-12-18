@@ -63,6 +63,13 @@ else
     echo "==> No /Users folder paths in the app"
 fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+
+# The coach's guides, one plain text file for each kind of photography.
+# Your own edited copies live in ~/Library/Application Support/PentaxAI/Guides
+# and are used instead.
+echo "==> Adding the coach's guides"
+mkdir -p "$APP/Contents/Resources/Guides"
+cp Resources/Guides/*.md "$APP/Contents/Resources/Guides/"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # Licence texts: PentaxAI (GPLv3) and LibRaw (LGPL 2.1 or CDDL 1.0), which

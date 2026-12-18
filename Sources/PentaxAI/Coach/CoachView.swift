@@ -105,6 +105,7 @@ struct CoachView: View {
                 Image(systemName: "camera").foregroundStyle(.secondary)
                 Text(cameraStatus).font(.caption).foregroundStyle(.secondary)
             }
+            GuideRow(mode: model.mode)
         }
     }
 
@@ -347,7 +348,8 @@ struct CoachView: View {
                 thumb(tip, useful: true)
                 thumb(tip, useful: false)
                 Spacer()
-                Text(String(format: "%@, %.1f s%@", tip.model, tip.seconds, tip.sawPicture ? "" : ", readings only"))
+                Text(String(format: "%@, %.1f s%@%@", tip.model, tip.seconds, tip.sawPicture ? "" : ", readings only",
+                            tip.guide.map { ", \($0)" } ?? ""))
                     .font(.caption).foregroundStyle(.tertiary)
             }
         }
