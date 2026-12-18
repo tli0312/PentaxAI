@@ -246,7 +246,7 @@ final class AppModel: ObservableObject {
         link.saveFolder = url
         link.record("Take Picture now saves to the folder chosen in PentaxAI")
         photoReview.captureFolderChanged(url)
-        if link.hasCamera, link.mode != .stopped { link.reconnect() }
+        if link.hasCamera { link.reconnect() }
     }
 
     func revealCaptureFolder() {

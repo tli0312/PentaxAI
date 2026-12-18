@@ -17,8 +17,6 @@ struct PentaxAIApp: App {
                 Button("Reconnect") { app.link.reconnect() }
                     .keyboardShortcut("r")
                     .disabled(!app.link.hasCamera)
-                Button("Disconnect") { app.link.disconnect() }
-                    .disabled(!app.link.hasCamera)
                 Divider()
                 Button("Show Log Files") { app.revealLogs() }
             }
