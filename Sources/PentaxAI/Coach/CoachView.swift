@@ -26,6 +26,9 @@ struct CoachView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         liveView
+                        PreFilterBadges(badges: model.badges)
+                            .padding(.horizontal, 14)
+                            .padding(.top, 8)
                         focusBar
                             .padding(.horizontal, 14)
                             .padding(.top, 10)
@@ -88,7 +91,7 @@ struct CoachView: View {
                 .labelsHidden()
                 .frame(maxWidth: 520)
                 Toggle("Auto tips", isOn: $model.autoTips)
-                    .help("Ask for a tip by itself when the view has been steady for 2 seconds and the readings changed, at most once every 5 seconds.")
+                    .help("Ask for a tip by itself when the view has been steady for 2 seconds and the view or the readings changed, at most once every 5 seconds. While nothing changes, no call goes to the AI server.")
                 Spacer()
                 if link.liveViewActive {
                     Button("Stop Live View") { model.stopLiveView() }
@@ -96,10 +99,10 @@ struct CoachView: View {
                     Button("Start Live View") { model.startLiveView() }
                         .disabled(!link.isTethered || model.body == nil)
                 }
-                Button("Coach") { model.coach() }
+                Button("Coach Now") { model.coach() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!link.liveViewActive || model.readings == nil)
-                    .help("Ask for a tip now.")
+                    .help("Ask for a tip now, even when the view hasn't changed since the last one.")
             }
             HStack(spacing: 8) {
                 Image(systemName: "camera").foregroundStyle(.secondary)
@@ -135,7 +138,7 @@ struct CoachView: View {
             if !model.warnings.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(model.warnings) { warning in
-                        Label(warning.text, systemImage: icon(for: warning.kind))
+                        Label(PreFilter.screenText(warning, source: .liveView), systemImage: icon(for: warning.kind))
                             .font(.callout.weight(.medium))
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
@@ -302,7 +305,7 @@ struct CoachView: View {
         VStack(alignment: .leading, spacing: 8) {
             switch model.tipState {
             case .idle:
-                Text(model.autoTips ? "Hold the camera still for a tip, or press Coach." : "Press Coach for a tip.")
+                Text(model.autoTips ? "Hold the camera still for a tip, or press Coach Now." : "Press Coach Now for a tip.")
                     .foregroundStyle(.secondary)
             case .asking(let name, let auto):
                 HStack(spacing: 8) {
@@ -377,6 +380,9 @@ struct CoachView: View {
                     ForEach(CoachText.lines(r, mode: model.mode), id: \.self) { line in
                         Text(line).font(.callout).fixedSize(horizontal: false, vertical: true)
                     }
+                    Text(ClippingSource.liveView.note)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text("Readings show once live view is on. They work without an AI server.")
@@ -404,6 +410,47 @@ struct CoachView: View {
             }
             Button("Show Sessions in Finder") { model.revealSessions() }
                 .help("Each session's tips, readings, thumbnails and ratings are saved on this Mac.")
+        }
+    }
+}
+
+/// The pre-filter's badges under the picture, on Live View and Photo Review:
+/// worked out on the Mac before any AI call. Each one's tooltip says how.
+struct PreFilterBadges: View {
+    let badges: [PreFilterBadge]
+
+    var body: some View {
+        if !badges.isEmpty {
+            // Wraps onto more rows in a narrow window.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 6, alignment: .leading)],
+                      alignment: .leading, spacing: 6) {
+                ForEach(badges) { badge in
+                    Label(badge.text, systemImage: icon(badge))
+                        .font(.caption.weight(.medium))
+                        .lineLimit(2)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .foregroundStyle(color(badge.tone))
+                        .background(color(badge.tone).opacity(0.12), in: Capsule())
+                        .help(badge.help)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func icon(_ badge: PreFilterBadge) -> String {
+        switch badge.kind {
+        case .change: return "pause.circle"
+        case .sharpness: return badge.tone == .caution ? "camera.metering.unknown" : "scope"
+        case .eyes: return badge.tone == .caution ? "eye.slash" : "eye"
+        }
+    }
+
+    private func color(_ tone: PreFilterBadge.Tone) -> Color {
+        switch tone {
+        case .good: return .green
+        case .caution: return .orange
+        case .info: return .secondary
         }
     }
 }

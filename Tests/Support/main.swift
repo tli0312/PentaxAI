@@ -110,6 +110,7 @@ await runTest("SettingsCheckTests.testEachFindingIsCheckedAgainstTheCamera") { t
 await runTest("SettingsCheckTests.testAReviewGetsOneMoreTryThenKeepsWhatPasses") { await SettingsCheckTests().testAReviewGetsOneMoreTryThenKeepsWhatPasses() }
 await runTest("SettingsCheckTests.testEverythingFitsAndWhenThereIsNoReview") { await SettingsCheckTests().testEverythingFitsAndWhenThereIsNoReview() }
 await runTest("SettingsCheckTests.testEachChangeSearchesTheManualForItsSetting") { SettingsCheckTests().testEachChangeSearchesTheManualForItsSetting() }
+await runTest("SettingsCheckTests.testTheOverviewComesFirstWithEachKeySetting") { await SettingsCheckTests().testTheOverviewComesFirstWithEachKeySetting() }
 
 await runTest("LiveReadingsTests.testClippingAndBrightnessAreCounted") { LiveReadingsTests().testClippingAndBrightnessAreCounted() }
 await runTest("LiveReadingsTests.testOneClippedChannelCounts") { LiveReadingsTests().testOneClippedChannelCounts() }
@@ -160,6 +161,20 @@ await runTest("PhotoReviewerTests.testRefusalsDropThePictureAndBadRepliesMeanNoR
 await runTest("PhotoReviewerTests.testServerProblemsAreAskedAgainButSetupProblemsAreNot") { await PhotoReviewerTests().testServerProblemsAreAskedAgainButSetupProblemsAreNot() }
 await runTest("PhotoReviewerTests.testTheNewKindsOfPhotographyReachThePrompt") { PhotoReviewerTests().testTheNewKindsOfPhotographyReachThePrompt() }
 await runTest("PhotoReviewerTests.testReviewsAreSavedPerPhotoWithTheirRatings") { try PhotoReviewerTests().testReviewsAreSavedPerPhotoWithTheirRatings() }
+
+await runTest("PreFilterTests.testSharpnessDropsWhenTheFrameIsBlurred") { PreFilterTests().testSharpnessDropsWhenTheFrameIsBlurred() }
+await runTest("PreFilterTests.testSharpnessIsJudgedAgainstRecentFramesOfTheSameScene") { PreFilterTests().testSharpnessIsJudgedAgainstRecentFramesOfTheSameScene() }
+await runTest("PreFilterTests.testTheSameViewMakesNoNewAutomaticCall") { PreFilterTests().testTheSameViewMakesNoNewAutomaticCall() }
+await runTest("PreFilterTests.testEyesAreJudgedFromTheShapeOfTheLandmarks") { PreFilterTests().testEyesAreJudgedFromTheShapeOfTheLandmarks() }
+await runTest("PreFilterTests.testTheFaceLandmarksRequestIsPinned") { PreFilterTests().testTheFaceLandmarksRequestIsPinned() }
+await runTest("PreFilterTests.testSampleFacesIfGiven") { PreFilterTests().testSampleFacesIfGiven() }
+await runTest("PreFilterTests.testPhotoReviewComparesOnlyNearbyPhotosOfTheSameScene") { PreFilterTests().testPhotoReviewComparesOnlyNearbyPhotosOfTheSameScene() }
+await runTest("PreFilterTests.testClippingSaysWhatItWasMeasuredOnButThePromptIsUnchanged") { PreFilterTests().testClippingSaysWhatItWasMeasuredOnButThePromptIsUnchanged() }
+await runTest("SettingsApplyTests.testFindingsTheCameraCanTakeGetApply") { SettingsApplyTests().testFindingsTheCameraCanTakeGetApply() }
+await runTest("SettingsApplyTests.testOtherFindingsKeepTheirManualSteps") { SettingsApplyTests().testOtherFindingsKeepTheirManualSteps() }
+await runTest("CoachViewTests.testTheViewIsComparedFrameToFrame") { CoachViewTests().testTheViewIsComparedFrameToFrame() }
+await runTest("CoachViewTests.testOnlyThisViewsTipsGoWithIt") { CoachViewTests().testOnlyThisViewsTipsGoWithIt() }
+await runTest("CoachViewTests.testThePromptSaysWhenTheViewChanged") { CoachViewTests().testThePromptSaysWhenTheViewChanged() }
 
 let failures = TestLog.shared.failureCount
 print(failures == 0 ? "All \(TestLog.shared.testCount) tests passed" : "\(failures) checks failed")

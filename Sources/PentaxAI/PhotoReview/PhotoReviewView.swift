@@ -135,6 +135,7 @@ struct PhotoReviewView: View {
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 picture
+                PreFilterBadges(badges: model.badges)
                 if let note = model.previewNote {
                     Text(note).font(.caption).foregroundStyle(.secondary)
                 }
@@ -171,7 +172,7 @@ struct PhotoReviewView: View {
             if !model.warnings.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(model.warnings) { warning in
-                        Text(warning.text)
+                        Text(PreFilter.screenText(warning, source: model.clippingSource))
                             .font(.callout.weight(.medium))
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
@@ -323,6 +324,9 @@ struct PhotoReviewView: View {
                         Text(line).font(.callout).fixedSize(horizontal: false, vertical: true)
                     }
                     Text("Worked out on your Mac from \(PhotoReviewPrompt.readingsPicture), the same way as in live view.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(model.clippingSource.note)
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if model.preview != nil {

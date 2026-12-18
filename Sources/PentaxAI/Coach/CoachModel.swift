@@ -9,9 +9,11 @@ import PTPKit
 import ToolKit
 import Vision
 
-/// The live view coach: shows live view, works out the readings a few times
-/// a second, and asks the quick model for one tip when you press Coach or,
-/// with auto tips on, when the view has been steady and something changed.
+/// The live view coach: shows live view, works out the readings and the
+/// pre-filter's badges (sharpness against recent frames, eyes, whether the
+/// view changed) a few times a second, and asks the quick model for one tip
+/// when you press Coach Now or, with auto tips on, when the view has been
+/// steady and something changed.
 /// The camera's settings change only when you press Apply on a tip or pick
 /// a value in the exposure controls under live view, focus moves only on the
 /// focus buttons, and the shutter fires only on Take Picture.
@@ -27,6 +29,8 @@ final class CoachModel: ObservableObject {
     @Published private(set) var frame: CGImage?
     @Published private(set) var readings: LiveReadings?
     @Published private(set) var warnings: [CoachWarning] = []
+    /// The pre-filter's badges under the picture, worked out on the Mac.
+    @Published private(set) var badges: [PreFilterBadge] = []
     @Published private(set) var framesPerSecond: Double = 0
     @Published private(set) var tipState: TipState = .idle
     /// Said when a tip was dropped because the view moved while it was on its way.
@@ -77,9 +81,13 @@ final class CoachModel: ObservableObject {
     }
 
     private var scheduler = CoachScheduler()
+    private var sharpness = SharpnessTracker()
     private var analysing = false
     private var lastAnalysis = Date.distantPast
     private var signature: FrameSignature?
+    /// The tips since live view started, each with its frame, so the next
+    /// prompt can say whether the view changed and gets only this view's tips.
+    private var tipMemory = CoachTipMemory()
     private var frameTimes: [Date] = []
     private var request: Task<Void, Never>?
     private var requestID = UUID()
@@ -117,7 +125,7 @@ final class CoachModel: ObservableObject {
         link.record("Coach: Start Live View pressed")
         guard let body else {
             link.record("Coach: live view not started, no camera body known yet")
-            cameraNote = "The camera's model isn't known yet. Try again in a moment, or choose Camera > Reconnect."
+            cameraNote = "The camera's model isn't known yet. Try again in a moment, or turn the camera off and on again."
             return
         }
         guard link.setLiveView(true) else {
@@ -126,7 +134,9 @@ final class CoachModel: ObservableObject {
         }
         note = nil
         scheduler.reset()
+        sharpness.reset()
         signature = nil
+        tipMemory.reset()
         // The exposure controls and white balance, so the first tip has them.
         link.readSettings(properties: CameraSnapshot.propertyCodes)
         if session == nil || session?.body != body {
@@ -140,9 +150,12 @@ final class CoachModel: ObservableObject {
         frame = nil
         readings = nil
         warnings = []
+        badges = []
         framesPerSecond = 0
         frameTimes = []
         signature = nil
+        tipMemory.reset()
+        sharpness.reset()
         saveSession()
     }
 
@@ -164,19 +177,27 @@ final class CoachModel: ObservableObject {
         let previous = signature
         let stars = mode == .astro
         let tilt = mode == .general || mode == .landscape || mode == .astro
+        let eyes = EyeCheck.checks(mode)
         Task.detached(priority: .userInitiated) {
-            let result = FrameAnalyser.analyse(box.image, previous: previous, tilt: tilt, stars: stars)
+            let result = FrameAnalyser.analyse(box.image, previous: previous, tilt: tilt, stars: stars, eyes: eyes)
             await MainActor.run { self.analysed(result) }
         }
     }
 
-    private func analysed(_ result: (LiveReadings, FrameSignature)?) {
+    private func analysed(_ result: FrameAnalyser.Result?) {
         analysing = false
         guard let result, frame != nil else { return }
-        let (r, sig) = result
+        let r = result.readings, sig = result.signature
         readings = r
         signature = sig
         warnings = CoachWarnings.make(r, mode: mode, studioLight: studioLight)
+        let verdict = r.sharpness.map { sharpness.add($0, signature: sig) }
+        let same = scheduler.sameAsLastAsk(r, signature: sig, settings: settingsKey(), mode: mode)
+        badges = [
+            PreFilter.changeBadge(sameAsLastTip: same && !isAsking, autoTips: autoTips),
+            PreFilter.sharpnessBadge(verdict, compared: .recentFrames),
+            PreFilter.eyesBadge(result.faces.map(EyeCheck.read)),
+        ].compactMap { $0 }
         let now = Date()
         if !isAsking, now.timeIntervalSince(lastSettingsRead) >= Self.settingsRefresh {
             lastSettingsRead = now
@@ -189,14 +210,15 @@ final class CoachModel: ObservableObject {
             note = "The view moved, so the tip on its way was dropped."
         }
         if autoTips, !isAsking, link.liveViewActive,
-           scheduler.shouldAsk(r, settings: settingsKey(), mode: mode, at: now) {
+           scheduler.shouldAsk(r, signature: sig, settings: settingsKey(), mode: mode, at: now) {
             ask(auto: true)
         }
     }
 
     // MARK: Tips
 
-    /// Asks for a tip now. A tip already on its way is cancelled.
+    /// Coach Now: asks for a tip now, even when the view hasn't changed since
+    /// the last one. A tip already on its way is cancelled.
     func coach() {
         ask(auto: false)
     }
@@ -208,7 +230,7 @@ final class CoachModel: ObservableObject {
         let made = settings.makeClient()
         guard case .success(let (client, profile)) = made else {
             // Readings still show; auto tips wait for the next change.
-            scheduler.asked(r, settings: settingsKey(), mode: mode, at: Date())
+            scheduler.asked(r, signature: signature, settings: settingsKey(), mode: mode, at: Date())
             if !auto {
                 var why = "No AI server is set up, so the coach shows the readings only. Add one under Settings > AI Server."
                 if case .failure(let error) = made { why = error.description }
@@ -220,10 +242,17 @@ final class CoachModel: ObservableObject {
         let id = UUID()
         requestID = id
         tipState = .asking(model: model, auto: auto)
-        scheduler.asked(r, settings: settingsKey(), mode: mode, at: Date())
+        // Same view or a new one, against the frame of the last tip: the
+        // readings alone can look alike in two different scenes. Only the
+        // tips about this view go with it.
+        let view = tipMemory.view(now: signature)
+        let recent = tipMemory.recentTips(now: signature)
+        let askedSignature = signature
+        link.record(Self.askLine(auto: auto, view: view, moved: tipMemory.moved(now: signature),
+                                 earlierTips: recent.count, problems: warnings.count))
+        scheduler.asked(r, signature: signature, settings: settingsKey(), mode: mode, at: Date())
         let mode = self.mode
         let preferences = self.preferences
-        let recent = (session?.entries ?? []).suffix(3).reversed().map(\.tip.tip)
         // Read again for every tip, so an edit to the guide counts at once.
         var guide: CoachGuide?
         do {
@@ -239,18 +268,41 @@ final class CoachModel: ObservableObject {
             let frameJPEG = await Task.detached { FrameAnalyser.jpeg(box.image, longEdge: longEdge, quality: 0.75) }.value
             let input = CoachInput(body: body, mode: mode, readings: r, settings: Self.coachSettings(snapshot),
                                    controls: Self.controls(of: link), recentTips: Array(recent),
-                                   preferences: preferences, frame: frameJPEG, guide: guide)
+                                   preferences: preferences, frame: frameJPEG, guide: guide, view: view)
             let outcome = await CoachTipper.ask(input, model: model, client: client, timeout: AIClient.quickTimeout)
             guard requestID == id, !Task.isCancelled else { return }
             switch outcome {
             case .tip(let tip):
                 tipState = .shown(tip)
+                tipMemory.add(tip.tip, signature: askedSignature)
+                link.record(Self.tipLine(tip))
                 let thumb = await Task.detached { FrameAnalyser.jpeg(box.image, longEdge: 240, quality: 0.6) }.value
                 record(tip, readings: r, settings: input.settings.filter(\.known).map { "\($0.name): \($0.value)" }, thumbnail: thumb)
             case .unavailable(let why):
                 tipState = .failed(why)
+                link.record("Coach: no tip: \(why)")
             }
         }
+    }
+
+    /// One line in the log for each tip asked, so a log shows how the view
+    /// was judged without the picture itself.
+    static func askLine(auto: Bool, view: ViewSinceLastTip?, moved: Double?, earlierTips: Int, problems: Int) -> String {
+        let who = auto ? "auto tip" : "Coach Now"
+        let how: String
+        switch view {
+        case .same?: how = "same view"
+        case .changed?: how = "new view"
+        case nil: how = "first tip"
+        }
+        let by = moved.map { String(format: " (moved %.3f)", $0) } ?? ""
+        return "Coach: \(who) asked, \(how)\(by), \(earlierTips) earlier tips sent, \(problems) problems found"
+    }
+
+    static func tipLine(_ tip: CoachTip) -> String {
+        let seen = tip.sawPicture ? "with the picture" : "readings only"
+        let time = String(format: "%.1f", tip.seconds)
+        return "Coach: tip in \(time) s, \(seen), \(tip.priority.rawValue): \(tip.tip)"
     }
 
     private func cancelRequest() {
@@ -479,15 +531,27 @@ struct ImageBox: @unchecked Sendable {
 }
 
 /// The CoreGraphics and Vision half of the readings: the frame's RGBA bytes,
-/// the horizon, and JPEGs for the model and the history. The counting is in
-/// the Coach module, where the tests cover it.
+/// the horizon, the faces' eyes, and JPEGs for the model and the history.
+/// The counting is in the Coach module, where the tests cover it.
 enum FrameAnalyser {
-    static func analyse(_ image: CGImage, previous: FrameSignature?, tilt: Bool, stars: Bool) -> (LiveReadings, FrameSignature)? {
+    struct Result: Sendable {
+        var readings: LiveReadings
+        var signature: FrameSignature
+        /// Nil when the eyes weren't looked for.
+        var faces: [FaceEyes]?
+    }
+
+    /// `eyes` looks for faces in `image`; `eyesIn` looks in that picture
+    /// instead, such as a photo's bigger preview.
+    static func analyse(_ image: CGImage, previous: FrameSignature?, tilt: Bool, stars: Bool, eyes: Bool = false,
+                        eyesIn: CGImage? = nil) -> Result? {
         let width = image.width, height = image.height
         // Live view frames are 720 × 480; refuse anything absurd.
         guard width > 2, height > 2, width * height <= 4_000_000, let rgba = rgbaBytes(image) else { return nil }
-        return LiveAnalysis.analyse(rgba: rgba, width: width, height: height, previous: previous,
-                                    tiltDegrees: tilt ? horizon(image) : nil, stars: stars)
+        let (readings, signature) = LiveAnalysis.analyse(rgba: rgba, width: width, height: height, previous: previous,
+                                                         tiltDegrees: tilt ? horizon(image) : nil, stars: stars)
+        return Result(readings: readings, signature: signature,
+                      faces: eyes ? FaceEyesDetector.detect(eyesIn ?? image) : nil)
     }
 
     /// Degrees, positive when the right side of the horizon is lower. Vision

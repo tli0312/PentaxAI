@@ -13,11 +13,10 @@ struct PentaxAIApp: App {
         }
         .defaultSize(width: 1180, height: 860)
         .commands {
+            // Reconnect is left out for now: the camera engine can't let go
+            // of the camera and take it again, so the camera's power switch
+            // does both. It comes back once the engine can.
             CommandMenu("Camera") {
-                Button("Reconnect") { app.link.reconnect() }
-                    .keyboardShortcut("r")
-                    .disabled(!app.link.hasCamera)
-                Divider()
                 Button("Show Log Files") { app.revealLogs() }
             }
         }

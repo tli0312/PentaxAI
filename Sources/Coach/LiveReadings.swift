@@ -35,11 +35,16 @@ public struct LiveReadings: Sendable, Equatable, Codable {
     /// Astro: stars found, and their typical half-flux radius in live view pixels.
     public var starCount: Int?
     public var starSize: Double?
+    /// How much fine detail the sharpest parts of the frame hold (see
+    /// `Sharpness`). Only means something next to other frames of the same
+    /// scene, so it is never sent to the model. Nil in sessions saved before 0.10.
+    public var sharpness: Double?
 
     public init(width: Int, height: Int, highlightsClipped: Double, topThirdClipped: Double, redClipped: Double,
                 greenClipped: Double, blueClipped: Double, shadowsClipped: Double, meanBrightness: Double,
                 darkEnd: Int, brightEnd: Int, focusCoverage: Double, focusCells: [Double],
-                tiltDegrees: Double? = nil, motion: Double? = nil, starCount: Int? = nil, starSize: Double? = nil) {
+                tiltDegrees: Double? = nil, motion: Double? = nil, starCount: Int? = nil, starSize: Double? = nil,
+                sharpness: Double? = nil) {
         self.width = width
         self.height = height
         self.highlightsClipped = highlightsClipped
@@ -57,6 +62,7 @@ public struct LiveReadings: Sendable, Equatable, Codable {
         self.motion = motion
         self.starCount = starCount
         self.starSize = starSize
+        self.sharpness = sharpness
     }
 
     /// The names of the ninths, in `focusCells` order.
@@ -100,7 +106,8 @@ public struct FrameSignature: Sendable, Equatable {
 
 /// Works out the readings from plain RGBA bytes (8 bits a channel, 4 bytes
 /// a pixel), so it can be tested without an image framework. The horizon
-/// tilt comes from Apple's Vision framework in the app.
+/// tilt comes from Apple's Vision framework in the app, and the eyes from
+/// `FaceEyesDetector`.
 public enum LiveAnalysis {
     /// Focus peaking threshold: the same medium level PentaxUtility's live view uses.
     public static let peakingThreshold = FocusPeaking.Level.medium.threshold
@@ -180,7 +187,8 @@ public enum LiveAnalysis {
             focusCells: (0..<9).map { cellSize[$0] > 0 ? Double(cellMarked[$0]) / Double(cellSize[$0]) : 0 },
             tiltDegrees: tiltDegrees,
             motion: previous.flatMap { signature.motion(since: $0) },
-            starCount: starCount, starSize: starSize)
+            starCount: starCount, starSize: starSize,
+            sharpness: Sharpness.score(luma: luma, width: width, height: height))
         return (readings, signature)
     }
 

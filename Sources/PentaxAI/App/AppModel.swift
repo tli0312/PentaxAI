@@ -168,7 +168,7 @@ final class AppModel: ObservableObject {
         manuals = ManualLibraryModel(settings: settings)
         manualHelper = ManualHelperModel(library: manuals, settings: settings)
         manualHelper.link = link
-        settingsCheck = SettingsCheckModel(helper: manualHelper, settings: settings)
+        settingsCheck = SettingsCheckModel(helper: manualHelper, settings: settings, link: link)
         coach = CoachModel(link: link, helper: manualHelper, settings: settings)
         photoReview = PhotoReviewModel(link: link, helper: manualHelper, settings: settings, coach: coach,
                                        captureFolder: capture)

@@ -2,19 +2,26 @@ import Foundation
 
 /// Decides when the coach asks for a tip on its own: once the view has
 /// been steady for 2 seconds and something changed since the last tip (the
-/// readings, the settings or the shooting mode), and at most once every 5
-/// seconds. A press of Coach asks at once. While a tip is on its way, a
-/// view that starts moving makes it stale, so the app cancels it.
+/// frame itself, the readings, the settings or the shooting mode), and at
+/// most once every 5 seconds. While nothing has changed, no automatic call
+/// goes to the AI server. A press of Coach Now asks at once, changed or not.
+/// While a tip is on its way, a view that starts moving makes it stale, so
+/// the app cancels it.
 public struct CoachScheduler: Sendable {
     public var minimumGap: TimeInterval = 5
     public var steadyFor: TimeInterval = 2
     public var limits = CoachThresholds()
+    /// How far the frame's brightness blocks may move from the frame of the
+    /// last tip (0 to 1, as `FrameSignature`) before it counts as a new
+    /// view, even when the readings look alike.
+    public var newView = 0.03
 
     public private(set) var steadySince: Date?
     public private(set) var lastAsked: Date?
     private var askedReadings: LiveReadings?
     private var askedSettings: String?
     private var askedMode: ShootingMode?
+    private var askedSignature: FrameSignature?
 
     public init() {}
 
@@ -32,20 +39,35 @@ public struct CoachScheduler: Sendable {
     }
 
     /// Whether to ask on its own now. `settings` is the settings as text, so
-    /// a change on the camera counts as a change.
-    public func shouldAsk(_ readings: LiveReadings, settings: String, mode: ShootingMode, at now: Date) -> Bool {
+    /// a change on the camera counts as a change; `signature` is the frame's.
+    public func shouldAsk(_ readings: LiveReadings, signature: FrameSignature? = nil, settings: String,
+                          mode: ShootingMode, at now: Date) -> Bool {
         guard let since = steadySince, now.timeIntervalSince(since) >= steadyFor else { return false }
         if let last = lastAsked, now.timeIntervalSince(last) < minimumGap { return false }
-        guard let before = askedReadings else { return true }
-        return mode != askedMode || settings != askedSettings || Self.changed(before, readings)
+        return !sameAsLastAsk(readings, signature: signature, settings: settings, mode: mode)
     }
 
-    /// Notes that a tip was asked for, by Coach or on its own.
-    public mutating func asked(_ readings: LiveReadings, settings: String, mode: ShootingMode, at now: Date) {
+    /// True when a tip was asked for and nothing has changed since: the
+    /// frame, the readings, the settings and the shooting mode are as they
+    /// were. Then no automatic call goes out, and the app says so.
+    public func sameAsLastAsk(_ readings: LiveReadings, signature: FrameSignature? = nil, settings: String,
+                              mode: ShootingMode) -> Bool {
+        guard let before = askedReadings else { return false }
+        if mode != askedMode || settings != askedSettings || Self.changed(before, readings) { return false }
+        if let signature, let then = askedSignature, let moved = signature.motion(since: then), moved >= newView {
+            return false
+        }
+        return true
+    }
+
+    /// Notes that a tip was asked for, by Coach Now or on its own.
+    public mutating func asked(_ readings: LiveReadings, signature: FrameSignature? = nil, settings: String,
+                               mode: ShootingMode, at now: Date) {
         lastAsked = now
         askedReadings = readings
         askedSettings = settings
         askedMode = mode
+        askedSignature = signature
     }
 
     /// Forgets the last tip's readings, so the next steady view asks again
@@ -55,6 +77,7 @@ public struct CoachScheduler: Sendable {
         askedReadings = nil
         askedSettings = nil
         askedMode = nil
+        askedSignature = nil
     }
 
     /// Whether the scene changed enough since the last tip to be worth another.
