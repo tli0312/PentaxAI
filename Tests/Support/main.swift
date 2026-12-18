@@ -104,6 +104,7 @@ await runTest("CameraSettingsTests.testQuestionsPickTheirSettings") { CameraSett
 await runTest("CameraSettingsTests.testPromptCarriesOnlyKnownSettingsForTheSameCamera") { CameraSettingsTests().testPromptCarriesOnlyKnownSettingsForTheSameCamera() }
 await runTest("CameraSettingsTests.testCameraNoteIsCheckedAgainstTheCamera") { CameraSettingsTests().testCameraNoteIsCheckedAgainstTheCamera() }
 await runTest("CameraSettingsTests.testAnswerKeepsAGoodNoteAndDropsABadOne") { await CameraSettingsTests().testAnswerKeepsAGoodNoteAndDropsABadOne() }
+await runTest("SettingsCheckTests.testTheShootingRowsMatchTheOtherTabs") { SettingsCheckTests().testTheShootingRowsMatchTheOtherTabs() }
 await runTest("SettingsCheckTests.testThePlanAndWhatTheModelIsGiven") { SettingsCheckTests().testThePlanAndWhatTheModelIsGiven() }
 await runTest("SettingsCheckTests.testEachFindingIsCheckedAgainstTheCamera") { try SettingsCheckTests().testEachFindingIsCheckedAgainstTheCamera() }
 await runTest("SettingsCheckTests.testAReviewGetsOneMoreTryThenKeepsWhatPasses") { await SettingsCheckTests().testAReviewGetsOneMoreTryThenKeepsWhatPasses() }
@@ -122,6 +123,7 @@ await runTest("CoachChangeTests.testChangesAreFoundOnTheCamerasOwnList") { try C
 await runTest("CoachChangeTests.testAChangeTheCameraDoesNotListIsRefused") { CoachChangeTests().testAChangeTheCameraDoesNotListIsRefused() }
 await runTest("CoachChangeTests.testApplyChecksTheCameraAsItIsNow") { try CoachChangeTests().testApplyChecksTheCameraAsItIsNow() }
 await runTest("CoachTipTests.testThePromptCarriesReadingsAndRangesButNoCodes") { CoachTipTests().testThePromptCarriesReadingsAndRangesButNoCodes() }
+await runTest("CoachTipTests.testThePromptLeadsWithTheProblemsTheAppFound") { CoachTipTests().testThePromptLeadsWithTheProblemsTheAppFound() }
 await runTest("CoachTipTests.testRepliesAreReadWithWordsAroundThem") { try CoachTipTests().testRepliesAreReadWithWordsAroundThem() }
 await runTest("CoachTipTests.testAGoodTipComesWithItsChange") { await CoachTipTests().testAGoodTipComesWithItsChange() }
 await runTest("CoachTipTests.testANumberFromNowhereGetsOneMoreTry") { await CoachTipTests().testANumberFromNowhereGetsOneMoreTry() }
@@ -133,6 +135,22 @@ await runTest("CoachTipTests.testNumbersCanBeRoundedButNotMadeUp") { CoachTipTes
 await runTest("CoachSchedulerTests.testAutoTipsWaitForASteadyViewAndAChange") { CoachSchedulerTests().testAutoTipsWaitForASteadyViewAndAChange() }
 await runTest("CoachSchedulerTests.testWhatCountsAsAChange") { CoachSchedulerTests().testWhatCountsAsAChange() }
 await runTest("CoachSchedulerTests.testSessionsAreSavedWithTheirRatings") { try CoachSchedulerTests().testSessionsAreSavedWithTheirRatings() }
+await runTest("PhotoExifTests.testSettingsAreReadFromImageIOsKeys") { PhotoExifTests().testSettingsAreReadFromImageIOsKeys() }
+await runTest("PhotoExifTests.testValuesAreWrittenTheWayPhotographersSayThem") { PhotoExifTests().testValuesAreWrittenTheWayPhotographersSayThem() }
+await runTest("RawFileContentsTests.testPreviewsAndPixelShiftFramesAreFoundInBothByteOrders") { RawFileContentsTests().testPreviewsAndPixelShiftFramesAreFoundInBothByteOrders() }
+await runTest("RawFileContentsTests.testBrokenFilesGiveNothingAndNeverLoop") { RawFileContentsTests().testBrokenFilesGiveNothingAndNeverLoop() }
+await runTest("RawFileContentsTests.testOnlyPicturesCountAsPreviews") { RawFileContentsTests().testOnlyPicturesCountAsPreviews() }
+await runTest("RawFileContentsTests.testTheFolderListsPhotosNewestFirst") { try RawFileContentsTests().testTheFolderListsPhotosNewestFirst() }
+await runTest("PhotoAdviceTests.testAdviceIsCheckedAgainstThePhotosOwnSettings") { try PhotoAdviceTests().testAdviceIsCheckedAgainstThePhotosOwnSettings() }
+await runTest("PhotoAdviceTests.testThePromptCarriesSettingsReadingsAndRangesButNoFileName") { PhotoAdviceTests().testThePromptCarriesSettingsReadingsAndRangesButNoFileName() }
+await runTest("PhotoReviewerTests.testWithoutACameraTipsAreAdvice") { await PhotoReviewerTests().testWithoutACameraTipsAreAdvice() }
+await runTest("PhotoReviewerTests.testWithTheCameraConnectedApplyIsOfferedWhereItCanBe") { await PhotoReviewerTests().testWithTheCameraConnectedApplyIsOfferedWhereItCanBe() }
+await runTest("PhotoReviewerTests.testANumberFromNowhereGetsOneMoreTry") { await PhotoReviewerTests().testANumberFromNowhereGetsOneMoreTry() }
+await runTest("PhotoReviewerTests.testOnTheLastTryWhatPassesIsKept") { await PhotoReviewerTests().testOnTheLastTryWhatPassesIsKept() }
+await runTest("PhotoReviewerTests.testRefusalsDropThePictureAndBadRepliesMeanNoReview") { await PhotoReviewerTests().testRefusalsDropThePictureAndBadRepliesMeanNoReview() }
+await runTest("PhotoReviewerTests.testServerProblemsAreAskedAgainButSetupProblemsAreNot") { await PhotoReviewerTests().testServerProblemsAreAskedAgainButSetupProblemsAreNot() }
+await runTest("PhotoReviewerTests.testTheNewKindsOfPhotographyReachThePrompt") { PhotoReviewerTests().testTheNewKindsOfPhotographyReachThePrompt() }
+await runTest("PhotoReviewerTests.testReviewsAreSavedPerPhotoWithTheirRatings") { try PhotoReviewerTests().testReviewsAreSavedPerPhotoWithTheirRatings() }
 
 let failures = TestLog.shared.failureCount
 print(failures == 0 ? "All \(TestLog.shared.testCount) tests passed" : "\(failures) checks failed")

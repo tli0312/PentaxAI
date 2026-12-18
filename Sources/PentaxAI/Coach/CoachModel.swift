@@ -309,29 +309,35 @@ final class CoachModel: ObservableObject {
     /// controls, or Apply on a tip.
     @discardableResult
     func set(_ key: CoachControl.Key, to value: Int64) -> Bool {
+        let (sent, note) = Self.send(key, to: value, link: link)
+        if let note { cameraNote = note }
+        return sent
+    }
+
+    /// Sends one exposure setting or white balance to the camera, after
+    /// checking the camera lists the value and its mode lets it change.
+    /// Shared by the live view coach and Photo Review; only called from a
+    /// press. Returns whether it was sent (or already set), and what to say.
+    static func send(_ key: CoachControl.Key, to value: Int64, link: CameraLink) -> (sent: Bool, note: String?) {
         guard link.isTethered else {
-            cameraNote = "The camera isn't in Pentax control mode, so nothing was changed."
-            return false
+            return (false, "The camera isn't in Pentax control mode, so nothing was changed.")
         }
-        guard let control = controls.first(where: { $0.key == key }),
+        guard let control = controls(of: link).first(where: { $0.key == key }),
               let option = control.options.first(where: { $0.value == value }) else {
-            cameraNote = "\(key.name) can't be set to that: it isn't on the camera's list."
-            return false
+            return (false, "\(key.name) can't be set to that: it isn't on the camera's list.")
         }
         guard control.changeable else {
-            cameraNote = "The camera's current mode doesn't let \(key.lowerName) change from the Mac."
-            return false
+            return (false, "The camera's current mode doesn't let \(key.lowerName) change from the Mac.")
         }
-        guard value != control.current else { return true }
+        guard value != control.current else { return (true, nil) }
         if key == .whiteBalance {
-            guard link.writeProperty(control.code, value: value) else { return false }
+            guard link.writeProperty(control.code, value: value) else { return (false, nil) }
         } else {
-            guard let exposure = link.controls.first(where: { $0.code == control.code }) else { return false }
+            guard let exposure = link.controls.first(where: { $0.code == control.code }) else { return (false, nil) }
             link.set(exposure, to: value)
         }
         let label = key == .exposureComp ? option.label.replacingOccurrences(of: "-", with: "−") + " EV" : option.label
-        cameraNote = "Sent \(key.lowerName) \(label) to the camera. The control shows what the camera reports back."
-        return true
+        return (true, "Sent \(key.lowerName) \(label) to the camera. The control shows what the camera reports back.")
     }
 
     /// Apply on a tip: sets its one suggested value, if it is still on the
@@ -405,7 +411,7 @@ final class CoachModel: ObservableObject {
     /// Called by the app for each photo saved from the camera.
     func photoSaved(_ url: URL) {
         lastPhoto = url
-        shotNote = "Saved \(url.lastPathComponent) to \(photoFolder.lastPathComponent) in Pictures. It's on the camera's card too."
+        shotNote = "Saved \(url.lastPathComponent) to \(FolderText.short(url.deletingLastPathComponent())). It's on the camera's card too."
     }
 
     func revealLastPhoto() {

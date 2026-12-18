@@ -161,23 +161,31 @@ public enum CoachProblem: Error, Equatable, CustomStringConvertible {
 
 /// The coach's prompt.
 public enum CoachPrompt {
-    public static let version = 1
+    /// 2: the problems the app found lead the tip, and the coach keeps to
+    /// its last tip unless something changed.
+    public static let version = 2
     /// Tips are short, so they arrive in well under a second of writing time.
     public static let maxTokens = 160
 
     public static let system = """
         You coach a photographer using a Pentax camera in live view. You get the live view picture (small and \
         compressed, so judge exposure from the readings, not from noise or softness), readings the app measured \
-        exactly from that frame, the camera's settings read over USB, and what they're shooting. Give the one tip \
-        that would improve this photo most right now. "tip": one short, specific sentence under 20 words, such as \
+        exactly from that frame, the problems the app found by checking those readings against fixed limits, the \
+        camera's settings read over USB, what they're shooting, and your last few tips. Give the one tip that would \
+        improve this photo most right now. If the app found problems, the tip deals with the most important one. If \
+        it found none, exposure, focus and level are fine: don't invent a problem with them; suggest something about \
+        composition, light or what matters for this kind of photo, or say it looks right. Be consistent: if your last \
+        tip still applies (the photographer hasn't acted on it and the readings and settings haven't changed much), \
+        give that advice again rather than a different one, and never reverse a setting you just suggested (such as \
+        +0.3 EV right after -0.3 EV) unless a problem the app found now points the other way. "tip": one short, \
+        specific sentence under 20 words, such as \
         "Sky is clipping, try -0.7 EV" or "Level the horizon, it drops to the right". "reason": the reading or what \
         the picture shows that the tip rests on, in a few words. "priority": exposure, focus, composition or \
         stability, or "none" when nothing needs changing; then say briefly that it looks right. If the tip changes \
         exposure compensation, aperture, shutter speed, ISO or white balance, put that setting in "setting" and the \
         new value in "value", only for a setting marked changeable and only a value inside its listed range; \
         otherwise "setting" is "none" and "value" is "". Never suggest taking the photo for them. Use only numbers \
-        that are in the readings, the settings or your "value". Don't repeat a recent tip unless the readings show \
-        it's still the biggest problem. Follow the photographer's own notes.
+        that are in the readings, the settings or your "value". Follow the photographer's own notes.
         """
 
     /// The settings the model sees: the ones the app can name, without
@@ -200,11 +208,17 @@ public enum CoachPrompt {
         text += "Shooting: \(input.mode.promptText)\n\n"
         text += "Readings from this live view frame:\n"
         text += CoachText.lines(input.readings, mode: input.mode).map { "- " + $0 }.joined(separator: "\n") + "\n\n"
+        // The same checks as the warnings on screen, so the tip and the
+        // warnings agree, and small changes in the readings don't flip it.
+        let problems = CoachWarnings.make(input.readings, mode: input.mode).map(\.text)
+        text += "Problems the app found:\n"
+        text += problems.isEmpty ? "- None: exposure, focus and level are within the limits.\n\n"
+                                 : problems.map { "- " + $0 }.joined(separator: "\n") + "\n\n"
         text += "The camera's settings right now:\n" + settingsText(input) + "\n"
         let notes = input.preferences.trimmingCharacters(in: .whitespacesAndNewlines)
         if !notes.isEmpty { text += "\nThe photographer's own notes: \(notes)\n" }
         if !input.recentTips.isEmpty {
-            text += "\nRecent tips, newest first:\n" + input.recentTips.prefix(3).map { "- " + $0 }.joined(separator: "\n") + "\n"
+            text += "\nYour last tips, newest first (the first is on screen now):\n" + input.recentTips.prefix(3).map { "- " + $0 }.joined(separator: "\n") + "\n"
         }
         if inWords { text += "\n" + CoachReply.schemaInWords }
         return text
@@ -235,7 +249,7 @@ public enum CoachTipper {
         let start = Date()
         while attempts < 2 {
             let request = ChatRequest(model: model, messages: CoachPrompt.messages(input, picture: usePicture, inWords: !useSchema) + extra,
-                                      temperature: 0.2, maxTokens: CoachPrompt.maxTokens,
+                                      temperature: 0, maxTokens: CoachPrompt.maxTokens,
                                       jsonSchema: useSchema ? (name: "coach_tip", schema: CoachReply.schema) : nil)
             let reply: ChatReply
             do {

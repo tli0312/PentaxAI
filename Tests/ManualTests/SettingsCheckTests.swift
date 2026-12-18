@@ -18,11 +18,23 @@ private func finding(_ setting: String, _ changeTo: String, _ why: String, _ lev
 
 private let srOff = finding("Shake Reduction", "Off", "On a tripod Shake Reduction can move the sensor and blur the stars.")
 private let isoFixed = finding("ISO", "ISO 1600", "A fixed ISO 1600 keeps every frame the same.", "check")
-private let stars = ShootingPlan(scene: .stars)
+private let stars = ShootingPlan(scene: .astro)
 
 final class SettingsCheckTests: XCTestCase {
+    func testTheShootingRowsMatchTheOtherTabs() {
+        XCTAssertEqual(ShootingPlan.Scene.firstRow.count, 5)
+        XCTAssertEqual(ShootingPlan.Scene.secondRow.count, 5)
+        XCTAssertEqual(ShootingPlan.Scene.firstRow.first, .ownWords)
+        XCTAssertEqual(Set(ShootingPlan.Scene.firstRow + ShootingPlan.Scene.secondRow).count, ShootingPlan.Scene.allCases.count)
+        XCTAssertEqual(ShootingPlan.Scene.secondRow.map(\.name), ["Sports", "Street", "B&W", "Wildlife", "Studio"])
+        for scene in ShootingPlan.Scene.allCases where scene != .ownWords {
+            XCTAssertTrue(ShootingPlan(scene: scene).isComplete, scene.name)
+            XCTAssertFalse(ShootingPlan(scene: scene).text.isEmpty, scene.name)
+        }
+    }
+
     func testThePlanAndWhatTheModelIsGiven() {
-        XCTAssertEqual(stars.title, "Stars")
+        XCTAssertEqual(stars.title, "Astro")
         XCTAssertTrue(stars.text.contains("night sky"))
         XCTAssertTrue(stars.isComplete)
         XCTAssertFalse(ShootingPlan(scene: .ownWords, details: "  ").isComplete)

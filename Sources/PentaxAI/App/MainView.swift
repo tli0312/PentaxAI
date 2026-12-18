@@ -86,10 +86,12 @@ struct MainView: View {
     @ViewBuilder
     private var detail: some View {
         switch app.section {
-        case .liveView:
-            switch app.liveViewPage {
-            case .coach:
-                CoachView(model: app.coach, link: app.link)
+        case .aiCoach:
+            switch app.coachPage {
+            case .liveView:
+                CoachView(model: app.coach, link: app.link, app: app)
+            case .photoReview:
+                PhotoReviewView(model: app.photoReview, link: app.link)
             case .settingsCheck:
                 SettingsCheckView(model: app.settingsCheck, link: app.link)
             }
@@ -126,9 +128,9 @@ struct MainView: View {
     @ViewBuilder
     private var pagePicker: some View {
         switch app.section {
-        case .liveView:
-            Picker("Live View", selection: $app.liveViewPage) {
-                ForEach(AppModel.LiveViewPage.allCases) { Text($0.title).tag($0) }
+        case .aiCoach:
+            Picker("AI Coach", selection: $app.coachPage) {
+                ForEach(AppModel.CoachPage.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
