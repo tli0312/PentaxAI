@@ -10,6 +10,8 @@ import ToolKit
 struct CoachView: View {
     @ObservedObject var model: CoachModel
     @ObservedObject var link: CameraLink
+    /// For the capture folder and the Review button after a shot.
+    @ObservedObject var app: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -60,7 +62,7 @@ struct CoachView: View {
                 // The page's description is a tooltip: as a wrapping
                 // paragraph here it left the whole window blank on
                 // macOS 26 (Tong's runs pinned it to that one Text).
-                Text("Live View Coach").font(.title2.weight(.semibold))
+                Text("Live View").font(.title2.weight(.semibold))
                     .help(Self.about)
                 Spacer()
                 if link.liveViewActive {
@@ -180,18 +182,46 @@ struct CoachView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!link.isTethered || model.isTakingPicture)
-                .help("Take a picture and save it to Pictures/PentaxAI. The camera keeps its own copy on the card.")
+                .help("Take a picture and save it to the folder shown below. The camera keeps its own copy on the card.")
             }
             if let note = model.shotNote {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(note).font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if model.lastPhoto != nil {
+                    if let photo = model.lastPhoto {
                         Button("Show in Finder") { model.revealLastPhoto() }
                             .buttonStyle(.link).font(.caption)
+                        Button("Review") { app.reviewPhoto(photo) }
+                            .buttonStyle(.link).font(.caption)
+                            .help("Open this photo on the Photo Review tab. Live view stops when you leave this tab.")
                     }
                 }
             }
+            captureFolderRow
+        }
+    }
+
+    /// Where Take Picture saves. Photo Review opens this folder unless
+    /// another one was picked there.
+    private var captureFolderRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "folder").foregroundStyle(.secondary)
+            Text("Saves to \(FolderText.short(app.captureFolder))")
+                .font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 8)
+            Menu("Folder") {
+                Button("Change…") { app.chooseCaptureFolder() }
+                Button("Use the Default (Pictures/PentaxAI)") { app.useDefaultCaptureFolder() }
+                Divider()
+                Button("Show in Finder") { app.revealCaptureFolder() }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(!app.canChangeCaptureFolder)
+            .help(app.canChangeCaptureFolder
+                  ? "Choose where Take Picture saves. Photo Review opens this folder too."
+                  : "Stop live view to change where Take Picture saves.")
         }
     }
 

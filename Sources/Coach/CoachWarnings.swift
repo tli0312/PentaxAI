@@ -72,8 +72,10 @@ public enum CoachText {
         return "Focus moved \(way) \(count)"
     }
 
-    /// The readings as lines, for the screen and the prompt.
-    public static func lines(_ r: LiveReadings, mode: ShootingMode, limits: CoachThresholds = CoachThresholds()) -> [String] {
+    /// The readings as lines, for the screen and the prompt. `picture` names
+    /// what they were measured on, for the star size.
+    public static func lines(_ r: LiveReadings, mode: ShootingMode, limits: CoachThresholds = CoachThresholds(),
+                             picture: String = "live view") -> [String] {
         var out: [String] = []
         out.append("Highlights clipped: \(percent(r.highlightsClipped)) of the frame (top third \(percent(r.topThirdClipped)); red \(percent(r.redClipped)), green \(percent(r.greenClipped)), blue \(percent(r.blueClipped)))")
         out.append("Shadows clipped (black): \(percent(r.shadowsClipped)) of the frame")
@@ -89,7 +91,7 @@ public enum CoachText {
         }
         if mode.watchesStars, let count = r.starCount {
             if let size = r.starSize, count > 0 {
-                out.append("Stars found: \(count), typical size \(String(format: "%.1f", size)) px half-flux radius in live view (smaller is sharper)")
+                out.append("Stars found: \(count), typical size \(String(format: "%.1f", size)) px half-flux radius in \(picture) (smaller is sharper)")
             } else {
                 out.append("Stars found: \(count)")
             }
