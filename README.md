@@ -48,6 +48,10 @@ server is off.
   and Photo Review, a second row adds Sports, Street, B&W, Wildlife and
   Studio, each with its own note to the AI on what matters in that kind
   of photo.
+- **The same shooting types on Settings Check.** Its picker now has the
+  same two rows as Live View and Photo Review, with My own words where they
+  have General: My own words, Landscape, Astro (was Stars), Macro and
+  Portrait, then Sports, Street, B&W, Wildlife and Studio.
 - **Choose where Take Picture saves.** The Live View tab shows the capture
   folder under Take Picture, with a **Folder** menu to change it, go back to
   the default (`Pictures/PentaxAI`) or show it in Finder. It can change while

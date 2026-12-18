@@ -9,18 +9,30 @@ import Foundation
 /// What you're about to shoot.
 public struct ShootingPlan: Sendable, Equatable {
     public enum Scene: String, Sendable, CaseIterable, Identifiable {
-        case stars, portrait, landscape, sports, ownWords
+        case ownWords, landscape, astro, macro, portrait
+        case sports, street, blackAndWhite, wildlife, studio
 
         public var id: String { rawValue }
+
+        /// The two rows of the picker, five each, in the same places as the
+        /// shooting types on Live View and Photo Review, with "My own words"
+        /// where they have General.
+        public static let firstRow: [Scene] = [.ownWords, .landscape, .astro, .macro, .portrait]
+        public static let secondRow: [Scene] = [.sports, .street, .blackAndWhite, .wildlife, .studio]
 
         /// The name on the picker.
         public var name: String {
             switch self {
-            case .stars: return "Stars"
-            case .portrait: return "Portrait"
-            case .landscape: return "Landscape"
-            case .sports: return "Sports"
             case .ownWords: return "My own words"
+            case .landscape: return "Landscape"
+            case .astro: return "Astro"
+            case .macro: return "Macro"
+            case .portrait: return "Portrait"
+            case .sports: return "Sports"
+            case .street: return "Street"
+            case .blackAndWhite: return "B&W"
+            case .wildlife: return "Wildlife"
+            case .studio: return "Studio"
             }
         }
 
@@ -28,11 +40,16 @@ public struct ShootingPlan: Sendable, Equatable {
         /// shot; anything more comes from the owner's own words.
         var promptText: String {
             switch self {
-            case .stars: return "stars and the night sky: a long exposure in the dark, usually from a tripod"
-            case .portrait: return "a portrait of a person"
-            case .landscape: return "a landscape"
-            case .sports: return "sports or other fast action"
             case .ownWords: return ""
+            case .landscape: return "a landscape"
+            case .astro: return "stars and the night sky: a long exposure in the dark, usually from a tripod"
+            case .macro: return "macro: a close-up where depth of field is very thin"
+            case .portrait: return "a portrait of a person"
+            case .sports: return "sports or other fast action"
+            case .street: return "street photography: candid moments of people in public, usually handheld"
+            case .blackAndWhite: return "black and white photography"
+            case .wildlife: return "wildlife: an animal, often at a distance with a long lens"
+            case .studio: return "studio photography: controlled lighting, often flash"
             }
         }
     }
@@ -61,7 +78,7 @@ public struct ShootingPlan: Sendable, Equatable {
         }
     }
 
-    /// The short title, such as "Stars" or "birds in flight".
+    /// The short title, such as "Astro" or "birds in flight".
     public var title: String {
         scene == .ownWords ? trimmedDetails : scene.name
     }

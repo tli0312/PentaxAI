@@ -41,12 +41,23 @@ struct SettingsCheckView: View {
             // blanked the window.
             Text("Settings Check").font(.title2.weight(.semibold))
                 .help("Pick what you're about to shoot. The AI reads your camera's settings and flags what doesn't fit, with the manual page that shows how to change each one. It only reads; you change the settings on the camera.")
-            Picker("Shooting", selection: $model.scene) {
-                ForEach(ShootingPlan.Scene.allCases) { scene in
-                    Text(scene.name).tag(scene)
+            // Two rows of five, lined up with the shooting types on Live View
+            // and Photo Review.
+            VStack(alignment: .leading, spacing: 6) {
+                Picker("Shooting", selection: $model.scene) {
+                    ForEach(ShootingPlan.Scene.firstRow) { scene in
+                        Text(scene.name).tag(scene)
+                    }
+                }
+                Picker("More", selection: $model.scene) {
+                    ForEach(ShootingPlan.Scene.secondRow) { scene in
+                        Text(scene.name).tag(scene)
+                    }
                 }
             }
             .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 520)
             HStack {
                 TextField(model.scene == .ownWords ? "What are you about to shoot? Such as \"birds in flight from a hide\""
                           : "Anything to add, such as \"handheld\" or \"indoors, no flash\" (optional)",

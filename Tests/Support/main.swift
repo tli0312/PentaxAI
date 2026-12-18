@@ -104,6 +104,7 @@ await runTest("CameraSettingsTests.testQuestionsPickTheirSettings") { CameraSett
 await runTest("CameraSettingsTests.testPromptCarriesOnlyKnownSettingsForTheSameCamera") { CameraSettingsTests().testPromptCarriesOnlyKnownSettingsForTheSameCamera() }
 await runTest("CameraSettingsTests.testCameraNoteIsCheckedAgainstTheCamera") { CameraSettingsTests().testCameraNoteIsCheckedAgainstTheCamera() }
 await runTest("CameraSettingsTests.testAnswerKeepsAGoodNoteAndDropsABadOne") { await CameraSettingsTests().testAnswerKeepsAGoodNoteAndDropsABadOne() }
+await runTest("SettingsCheckTests.testTheShootingRowsMatchTheOtherTabs") { SettingsCheckTests().testTheShootingRowsMatchTheOtherTabs() }
 await runTest("SettingsCheckTests.testThePlanAndWhatTheModelIsGiven") { SettingsCheckTests().testThePlanAndWhatTheModelIsGiven() }
 await runTest("SettingsCheckTests.testEachFindingIsCheckedAgainstTheCamera") { try SettingsCheckTests().testEachFindingIsCheckedAgainstTheCamera() }
 await runTest("SettingsCheckTests.testAReviewGetsOneMoreTryThenKeepsWhatPasses") { await SettingsCheckTests().testAReviewGetsOneMoreTryThenKeepsWhatPasses() }

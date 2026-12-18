@@ -17,7 +17,7 @@ final class SettingsCheckModel: ObservableObject {
         case failed(String, CameraSnapshot?)
     }
 
-    @Published var scene: ShootingPlan.Scene = .stars
+    @Published var scene: ShootingPlan.Scene = .astro
     @Published var details = ""
     @Published private(set) var state: State = .idle
     /// Where finding each change's manual page stands, by setting.
