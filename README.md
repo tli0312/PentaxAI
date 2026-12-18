@@ -59,6 +59,10 @@ server is off.
   the card says so and keeps the manual's steps. Drive, AF area and the
   other findings keep their manual steps as before. Press **Check Again**
   after applying to read the camera fresh.
+- **No Reconnect in the Camera menu, for now.** The camera engine can't
+  let go of the camera and take it again yet, so Reconnect did nothing
+  useful. Turn the camera off and on to disconnect and connect it. The
+  Camera menu keeps **Show Log Files**.
 - **An overview first on Settings Check.** Each check now opens with how
   to take this kind of photo, in two or three sentences, and its three to
   five key settings: what to aim for, the camera's value now, and whether

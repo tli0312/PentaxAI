@@ -125,7 +125,7 @@ final class CoachModel: ObservableObject {
         link.record("Coach: Start Live View pressed")
         guard let body else {
             link.record("Coach: live view not started, no camera body known yet")
-            cameraNote = "The camera's model isn't known yet. Try again in a moment, or choose Camera > Reconnect."
+            cameraNote = "The camera's model isn't known yet. Try again in a moment, or turn the camera off and on again."
             return
         }
         guard link.setLiveView(true) else {
