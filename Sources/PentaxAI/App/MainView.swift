@@ -97,6 +97,9 @@ struct MainView: View {
             case .lensPick:
                 LensPickView(model: app.lensPick, lenses: app.lenses, link: app.link,
                              openLensSettings: { app.openSettings(.lenses) })
+            case .shootPlan:
+                ShootPlanView(model: app.shootPlan, lenses: app.lenses,
+                              openLensSettings: { app.openSettings(.lenses) })
             }
         case .cameraReport:
             switch app.reportPage {
