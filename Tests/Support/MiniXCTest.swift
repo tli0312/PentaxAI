@@ -105,6 +105,21 @@ func XCTAssertThrowsError<T>(_ expression: @autoclosure () throws -> T,
     }
 }
 
+struct XCTUnwrapError: Error, CustomStringConvertible {
+    var description: String { "expected a value, found nil" }
+}
+
+/// The value inside an optional, or a failed check and a thrown error.
+func XCTUnwrap<T>(_ expression: @autoclosure () throws -> T?,
+                  _ message: @autoclosure () -> String = "",
+                  file: StaticString = #filePath, line: UInt = #line) throws -> T {
+    guard let value = try expression() else {
+        TestLog.shared.fail("expected a value, found nil\(note(message()))", file: file, line: line)
+        throw XCTUnwrapError()
+    }
+    return value
+}
+
 /// Runs one test and reports it.
 func runTest(_ name: String, _ body: () async throws -> Void) async {
     TestLog.shared.begin(name)

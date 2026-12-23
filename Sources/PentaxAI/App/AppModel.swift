@@ -33,7 +33,7 @@ final class AppModel: ObservableObject {
             case .aiCoach: return "Live view, photo review"
             case .cameraReport: return "AI summaries"
             case .manualHelper: return "Ask the manual"
-            case .settings: return "AI server, manuals"
+            case .settings: return "AI server, manuals, lenses"
             }
         }
 
@@ -49,18 +49,19 @@ final class AppModel: ObservableObject {
         static let features: [Section] = [.aiCoach, .cameraReport, .manualHelper]
     }
 
-    /// The tabs under AI Coach, picked in the toolbar. Settings Check is
-    /// last: it's the one used least.
+    /// The tabs under AI Coach, picked in the toolbar. Settings Check and
+    /// Lens Pick come last: they're used before a shoot, not during it.
     enum CoachPage: String, CaseIterable, Identifiable {
         // "coach" is the live view coach's raw value from 0.6, kept so the
         // tab remembered then still opens.
-        case liveView = "coach", photoReview, settingsCheck
+        case liveView = "coach", photoReview, settingsCheck, lensPick
         var id: String { rawValue }
         var title: String {
             switch self {
             case .liveView: return "Live View"
             case .photoReview: return "Photo Review"
             case .settingsCheck: return "Settings Check"
+            case .lensPick: return "Lens Pick"
             }
         }
     }
@@ -82,13 +83,14 @@ final class AppModel: ObservableObject {
 
     /// The pages under Settings, picked in the toolbar.
     enum SettingsPage: String, CaseIterable, Identifiable {
-        case aiServer, manuals, thresholds
+        case aiServer, manuals, thresholds, lenses
         var id: String { rawValue }
         var title: String {
             switch self {
             case .aiServer: return "AI Server"
             case .manuals: return "Manuals"
             case .thresholds: return "Thresholds"
+            case .lenses: return "Lenses"
             }
         }
     }
@@ -131,6 +133,9 @@ final class AppModel: ObservableObject {
     let settingsCheck: SettingsCheckModel
     let coach: CoachModel
     let photoReview: PhotoReviewModel
+    /// Your lenses (Settings > Lenses) and the lens on the camera.
+    let lenses: LensLibraryModel
+    let lensPick: LensPickModel
     /// Where Take Picture saves photos. Photo Review opens it unless you
     /// pick another folder there.
     @Published private(set) var captureFolder: URL
@@ -172,6 +177,8 @@ final class AppModel: ObservableObject {
         coach = CoachModel(link: link, helper: manualHelper, settings: settings)
         photoReview = PhotoReviewModel(link: link, helper: manualHelper, settings: settings, coach: coach,
                                        captureFolder: capture)
+        lenses = LensLibraryModel(helper: manualHelper, link: link, captureFolder: capture)
+        lensPick = LensPickModel(lenses: lenses, settings: settings, link: link)
 
         link.onSideShot = { [weak self] kind, url in
             guard let self else { return }
@@ -203,6 +210,7 @@ final class AppModel: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        link.record("PentaxAI \(AppInfo.versionText)")
         link.start()
         status.start()
         manuals.start()
@@ -246,6 +254,7 @@ final class AppModel: ObservableObject {
         link.saveFolder = url
         link.record("Take Picture now saves to the folder chosen in PentaxAI")
         photoReview.captureFolderChanged(url)
+        lenses.captureFolder = url
         if link.hasCamera { link.reconnect() }
     }
 

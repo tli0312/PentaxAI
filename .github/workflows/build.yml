@@ -1,0 +1,64 @@
+# Builds PentaxAI and runs its tests on a GitHub macOS runner, against
+# PentaxUtility's newest release tag checked out next to it (Package.swift
+# takes the engine from ../PentaxUtility). No camera, network or AI server
+# is needed for the tests.
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # Intel: GitHub's Apple silicon runners are often full.
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pentaxai
+          # The whole history, so build-app.sh can count commits for the build number.
+          fetch-depth: 0
+      - name: Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app
+          swift --version
+      - name: PentaxUtility at its newest release tag
+        run: |
+          git clone --quiet https://github.com/tli0312/PentaxUtility PentaxUtility
+          cd PentaxUtility
+          git checkout --quiet "$(git describe --tags --abbrev=0 "$(git rev-list --tags --max-count=1)")"
+          git log --oneline -1
+          # The runner's compiler gives up type-checking one closure in
+          # PhotoPixels.swift that builds on a Mac. Only this throwaway copy
+          # gets the sum split up; PentaxUtility isn't changed.
+          sed -i '' 's|out\[i\] = UInt8((299 \* r + 587 \* g + 114 \* b) / 1000)|let y: Int = 299 * r + 587 * g; out[i] = UInt8((y + 114 * b) / 1000)|' Sources/ToolKit/PhotoPixels.swift
+          sed -n 24,30p Sources/ToolKit/PhotoPixels.swift
+      # The targets that don't need PentaxUtility's ToolKit build first, so
+      # they're checked even when the runner can't build the rest.
+      - name: Build AIClient, ManualIndex and Coach
+        working-directory: pentaxai
+        run: |
+          swift build --target ManualIndex
+          swift build --target Coach
+      - name: Build everything
+        working-directory: pentaxai
+        run: swift build
+      - name: Tests
+        working-directory: pentaxai
+        run: swift run PentaxAITests
+      # Both release DMGs, Apple silicon and universal, kept with the run.
+      # make-dmg.sh opens each one and checks the app's architectures.
+      - name: DMGs
+        working-directory: pentaxai
+        run: |
+          bash scripts/make-dmg.sh both
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" -c "Print :PentaxAIBuildCommit" build/PentaxAI.app/Contents/Info.plist
+          ls -l build/*.dmg
+          shasum -a 256 build/*.dmg | tee build/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PentaxAI-DMGs
+          path: |
+            pentaxai/build/*.dmg
+            pentaxai/build/SHA256SUMS.txt

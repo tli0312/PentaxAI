@@ -1,6 +1,6 @@
 # PentaxAI
 
-**An AI coach for your Pentax camera, on your Mac.** It watches the live view and gives one tip at a time, reviews the photos you've taken, checks your settings before a shot, explains your camera test results in plain words, and answers questions from the camera's own manual, with the page it came from.
+**An AI coach for your Pentax camera, on your Mac.** It watches the live view and gives one tip at a time, reviews the photos you've taken, checks your settings before a shot, picks the lens from your bag, explains your camera test results in plain words, and answers questions from the camera's own manual, with the page it came from.
 
 It works with an AI server you choose, on your own network or elsewhere: any OpenAI-compatible server, such as LiteLLM, Ollama or LM Studio. The camera side is the engine from [PentaxUtility](https://github.com/tli0312/PentaxUtility), over a USB cable.
 
@@ -15,13 +15,15 @@ macOS 14 Sonoma or later · Apple silicon, with a universal beta for Intel Macs 
 | **AI Coach** | [Live View](#live-view) | Shows the camera's live view with readings worked out on your Mac, and asks the AI for one short tip at a time. A tip that names a setting has an **Apply** button. |
 | | [Photo Review](#photo-review) | Reviews any photo on your Mac, RAW included, with a few sentences and up to five tips for the next shot, using the settings in the file. |
 | | [Settings Check](#settings-check) | Reads the camera's settings before you shoot and checks them against what you're about to shoot, with the manual's steps for each change. |
+| | [Lens Pick](#lens-pick) | Picks the best lens from the lenses you own for the shot you're about to take, with a runner-up and an aperture to start from. Works with or without a camera connected. |
 | | [Photo types and guides](#photo-types-and-guides) | Ten kinds of photography, from Astro to Studio, each with a guide that tells the AI what matters in that kind of photo. |
 | **Camera Report** | [Test reports](#camera-report) | Turns PentaxUtility's Hot Pixel, AF Fine-Tune, Lens Test, Star Focus and Camera Health results into a verdict, charts and a short summary in plain words. |
 | **Manual Helper** | [Ask the manual](#manual-helper) | Answers a question about a setting or a menu from the camera's own manual, cites the page, and shows your camera's current value. |
+| **Settings** | [Lenses](#settings--lenses) | Your lens collection, marked from Pentax's lens list or added by hand, with your M42 adapter and teleconverters, and the lens on the camera. |
 
 The AI never decides on its own what happens to the camera. Nothing on the camera changes unless you press **Apply**, pick a value or press a focus button, and the shutter fires only when you press **Take Picture**. Every number the AI writes is checked against the numbers it was given, and the app still shows its readings and test results when no AI server is set up.
 
-PentaxAI has been used day to day with a K-1. It reads the same cameras PentaxUtility connects to over USB; the KP and K-3 Mark III read fewer camera settings than the K-1 and K-1 Mark II for now. The current version is 0.10, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+PentaxAI has been used day to day with a K-1. It reads the same cameras PentaxUtility connects to over USB; the KP and K-3 Mark III read fewer camera settings than the K-1 and K-1 Mark II for now. The current version is 0.11, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## PentaxUtility and PentaxAI
 
@@ -98,7 +100,7 @@ For manual search by meaning, open **Settings > Manuals** and press **Download**
 
 ## AI Coach
 
-The AI Coach has three tabs in the toolbar: **Live View**, **Photo Review** and **Settings Check**. All three share the same row of [photo types](#photo-types-and-guides).
+The AI Coach has four tabs in the toolbar: **Live View**, **Photo Review**, **Settings Check** and **Lens Pick**. All four share the same rows of [photo types](#photo-types-and-guides).
 
 ### Live View
 
@@ -141,9 +143,23 @@ For the moment before you shoot. Pick what you're about to shoot, or write it in
 - **The manual page for each change:** the Manual Helper finds how to make that change in the camera's manual and shows the steps with their pages.
 - **Apply:** with the camera connected, findings for exposure compensation, aperture, shutter speed, ISO and white balance have an **Apply** button. When the camera's mode doesn't allow the change, the card says so and keeps the manual's steps. Press **Check Again** to read the camera fresh.
 
+### Lens Pick
+
+![Lens Pick for a portrait on full frame, with the FA* 85mm F1.4 as the best pick and the D FA* 50mm F1.4 as the runner-up, each with its reason and an aperture to start from](docs/screenshots/lens-pick.png)
+
+For choosing the lens before you go out or before you shoot. Pick what you're about to shoot, or write it in your own words ("kids' football on a cloudy evening"), and press **Pick a Lens**. Lens Pick picks from the lenses you marked under [Settings > Lenses](#settings--lenses), and only those.
+
+- **A pick and a runner-up**, each with a reason in a sentence or two and an aperture to start from, shown as text. Nothing on the camera changes.
+- **The camera's format.** With a camera connected, the body sets full frame (K-1, K-1 Mark II) or APS-C (KP, K-3 Mark III and the rest). With none, a **Full frame / APS-C** switch does. On APS-C, the reasons say what a lens frames like on full frame (a 50mm frames like 75mm).
+- **Teleconverters** you own are offered with the lenses they fit, as the focal length and aperture the pair gives: a 300mm F4 with a 1.4x shows as 420mm F5.6.
+- **The K-1 with a DA lens:** the card says the K-1 shoots in crop mode (about 15 MP) with it, and a full-frame lens wins when both suit.
+- **The lens on the camera** wins when it suits about as well as the best, and the card says so. M42, K and M lenses get a note to set the aperture on the lens ring.
+- **Pick Again** asks once more, after you change the photo type, the format or the words. The line under the cards says which AI model picked, or that the rules did, and how long it took.
+- **Only your lenses.** The AI may only answer with your lenses' ids, and its answer is checked when it arrives. With no AI server, or when the AI's answer doesn't pass the checks, a simple rule for each photo type picks instead, and the card says so.
+
 ### Photo types and guides
 
-Live View, Photo Review and Settings Check share two rows of photo types: General (My own words in Settings Check), Landscape, Astro, Macro and Portrait, then Sports, Street, B&W, Wildlife and Studio.
+Live View, Photo Review, Settings Check and Lens Pick share two rows of photo types: General (My own words in Settings Check), Landscape, Astro, Macro and Portrait, then Sports, Street, B&W, Wildlife and Studio.
 
 Each type has a guide, a plain text file in `Resources/Guides` that goes to the AI with every tip and review of that kind. It says what a photographer of that kind looks for and in what order (Astro: focus on the stars first, and a black sky is normal; Sports: shutter speed and tracking focus first; B&W: tone and contrast, never white balance), and what Live View should and shouldn't coach.
 
@@ -174,9 +190,26 @@ Ask a question about a setting or a menu in plain words ("How do I turn on Astro
 - **Search runs on your Mac.** The manuals are indexed in a small database on your Mac, searched by keyword and by meaning. The meaning search uses BAAI's bge-small-en-v1.5 model (about 134 MB), which the app downloads from Hugging Face when you ask and runs itself, with no Python and no server.
 - **Without an AI server**, the helper shows the closest manual pages instead of an answer.
 
-![Settings > Manuals with the Manuals folder, the manuals downloaded from Ricoh, the search model on this Mac and the search index](docs/screenshots/settings-manuals.png)
+![Settings > Manuals with the Manuals folder, five manuals downloaded from Ricoh (KP, K-1, K-3 Mark III, K10D and K100D), the bge-small-en-v1.5 search model on this Mac and the search index for each manual](docs/screenshots/settings-manuals.png)
 
-**Settings > Manuals** downloads the English operating manuals from Ricoh's site. The list starts with the KP, K-1, K-1 Mark II and K-3 Mark III, and **Edit List…** adds other bodies. When a camera connects and its manual isn't there, the app offers to download it. The same page downloads, tests and deletes the search model, and shows what's indexed.
+**Settings > Manuals** downloads the English operating manuals from Ricoh's site. The list starts with the KP, K-1, K-1 Mark II and K-3 Mark III, and **Edit List…** adds other bodies, such as the K10D and K100D above. **Show** opens a manual, and **Download Again** fetches a fresh copy. Under **Search index**, each manual is matched to its camera, with how many pages and pieces were indexed, so the Manual Helper searches the right manual for the connected body. When a camera connects and its manual isn't there, the app offers to download it. The same page downloads, tests and deletes the search model, and shows what's indexed.
+
+## Settings > Lenses
+
+![Settings > Lenses, with the lens list and its In my bag switches on the left, and on the right the lens on the camera and a bag of 25 lenses, each with its focal length, aperture, format and Edit button](docs/screenshots/settings-lenses.png)
+
+Mark the lenses you own, for [Lens Pick](#lens-pick). The page has two sides: the lens list on the left, and on the right the lens on the camera, your bag, and your adapters and teleconverters. Switch a lens on in the list and it joins **In my bag** on the right, with a count; **Edit…** beside it corrects its details.
+
+- **The lens list:** 189 K-mount lenses from ExifTool's Pentax lens list, Pentax first, each with an **In my bag** switch and its focal length, widest aperture, format and traits (macro, fisheye, weather sealed) read from its name. Search by name, filter by maker or format, or show only your bag. The list scrolls on its own, so it stays where you are as you switch lenses on. A lens that reports the same code as another lens is marked **Shares a code**.
+- **Add a Lens by Hand** for lenses the list lacks, such as Takumar, K and M primes, with their type (autofocus, A series, K or M, or M42), focal length, aperture and format. **Edit…** corrects any lens's details, and your corrections stay when the list is updated.
+- **Adapters and teleconverters:** an **M42 adapter** switch (M42 lenses are offered only while it's on) and your teleconverters, each with the lenses it fits.
+- **On the camera:** with the camera connected, the page shows which lens is on it, with **Add to My Bag** when it isn't marked yet.
+  - **K-1 and K-1 Mark II:** read over USB.
+  - **KP, K-3 Mark III and other bodies:** the camera names the lens in the photos it takes, so take a picture (**Take Picture** in Live View saves it to the capture folder) and the lens comes from the newest photo that camera took since it connected, never an older photo or another body's. Once you've taken photos with two different lenses, the app has learned where that body reports its lens and reads it over USB from then on, on this Mac. **Learn it without taking photos** folds out a finder that does the same with two reads, one per lens.
+  - **A, K, M and M42 lenses** report one code for their whole kind, so with several of one kind the page asks which is on, and remembers until the camera reports another lens.
+  - What was read is forgotten when the camera changes, and read again when one connects.
+
+Your lenses are kept in `~/Library/Application Support/PentaxAI/Lenses.json`.
 
 ## What leaves your Mac
 
@@ -186,6 +219,7 @@ PentaxAI talks to three places, and only these:
   - **Live View:** the frame (720 × 480, re-encoded so it carries no metadata), the readings, the camera model, its settings, the photo type, your notes and the coach's last few tips on the same view.
   - **Photo Review:** a resized, re-encoded copy of the photo, its readings, the settings from its file (but not its date or file name), the photo type and your notes.
   - **Settings Check:** the camera model, its settings and what you typed about the shot.
+  - **Lens Pick:** the camera model (or the format you picked), the names and details of the lenses you marked, which one is on the camera, the photo type and what you typed about the shot.
   - **Test reports:** the test's numbers, the camera's model name (or the nickname you gave it in PentaxUtility) and the lens name.
   - **Manual Helper:** your question, the camera model and settings, and the few manual excerpts that matched, with a picture of up to two pages when they're mostly diagrams.
 - **Ricoh's site**, only when you download a manual. Only https links on Ricoh's own sites are fetched.
@@ -210,6 +244,8 @@ The universal build needs full Xcode from the Mac App Store, not only the Comman
 ```sh
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=yourprofile bash scripts/make-dmg.sh both
 ```
+
+Each build made by `scripts/build-app.sh` (and so each DMG) carries a build number, the number of commits, and the commit it was built from. **About PentaxAI** shows them, as in "Version 0.11 (build 31, 0aa530f)", and so does the first line of the log, so a bug report can name the exact build. A "+" after the commit means the folder had changes that weren't committed.
 
 To run the tests, `swift run PentaxAITests`. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how the code is laid out, how the camera engine is kept up to date, and how to edit the coach's guides.
 

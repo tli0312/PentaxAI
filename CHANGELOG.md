@@ -2,6 +2,79 @@
 
 What changed in each version of PentaxAI, newest first. The [README](README.md) describes the app as it is now.
 
+## 0.11
+
+- **Lens Helper: Settings > Lenses.** A fourth page under Settings, after
+  AI Server, Manuals and Thresholds, where you mark the lenses you own.
+  - **The lens list** is ExifTool's Pentax lens list, which PentaxAI
+    already carried for naming the lens on the camera: 189 K-mount lenses,
+    Pentax first. Each row has an **In my bag** switch, its focal length,
+    widest aperture, format (full frame or APS-C), and whether it's a macro
+    lens, a fisheye or weather sealed, all read from the lens's name.
+    Search it by name and filter by maker, format or In my bag. The list
+    has a scroll of its own beside your bag, so it stays where you are as
+    you switch lenses on. Codes that
+    name no single lens ("K or M Lens", "Sigma Lens (3 255)") and 645, Q and
+    GR lenses aren't listed. A lens that reports the same code as another
+    lens is marked "Shares a code".
+  - **Add a Lens by Hand** for lenses the list lacks, such as Takumar, K and
+    M primes: name, type (autofocus, manual focus with contacts, A series,
+    K or M, or M42), focal length, widest aperture, format and traits.
+    **Edit…** corrects any lens's details; your edits stay when the list is
+    updated, and **Use the List's Details** puts them back.
+  - **Adapters and teleconverters.** An **M42 adapter** switch (M42 lenses
+    are offered only while it's on) and teleconverters (1.4x, 1.7x or 2x)
+    with a tick for each lens they fit.
+  - **On the camera.** With the camera connected, the page shows which lens
+    is on it and offers to add it. The K-1 and K-1 Mark II report it over
+    USB. A KP or K-3 Mark III names it in the photos it takes: the lens
+    comes from the newest photo that camera took since it connected (never
+    an older photo or another body's), and once you've taken photos with two
+    different lenses, the app has learned where that body reports its lens
+    and reads it over USB from then on. The **lens finder** does the same by
+    hand, from two reads with different lenses. What the app learns is kept
+    on this Mac. What was read is forgotten when the camera changes. A, K, M and M42 lenses all
+    report the same code for their kind, so with several of one kind the
+    page asks which one is on, and remembers until the camera reports
+    another lens.
+  - Your lenses are kept in `~/Library/Application Support/PentaxAI/Lenses.json`.
+    A file that can't be read is kept beside the new one, never deleted.
+- **Lens Pick in AI Coach.** A fourth tab after Live View, Photo Review and
+  Settings Check, with the same ten photo types and your own words. It
+  picks the best lens from your bag for the shot, and a runner-up, each with
+  a reason and an aperture to start from, shown as text (there's no Apply:
+  nothing on the camera changes).
+  - **Only your lenses.** The AI is sent your lenses with short ids, the
+    reply's schema allows only those ids, and the answer is checked again
+    when it comes back. A pick that names any other lens gets one more try,
+    then the rules pick instead. An aperture outside the lens's range is
+    dropped, and a reason that uses a number from nowhere is swapped for
+    the rules' reason.
+  - **The camera's format.** With a camera connected, the body sets full
+    frame (K-1, K-1 Mark II) or APS-C. With none, a **Full frame / APS-C**
+    switch does, so Lens Pick works away from the camera. On APS-C the
+    reasons give what a lens frames like on full frame.
+  - **Teleconverters** join the lenses they fit as their own choice, with
+    the focal length and aperture the pair gives (a 300mm F4 with a 1.4x is
+    420mm F5.6), and the card says to fit it.
+  - **The K-1 with a DA lens:** the card says the K-1 switches to crop mode
+    (about 15 MP), and a full-frame lens wins when both suit.
+  - **The lens on the camera wins a close call**, and the card says so.
+  - **Without an AI server** a rule for each photo type picks: Landscape the
+    widest lens, preferring weather sealed; Astro the fastest wide prime;
+    Macro a macro lens; Portrait the fastest lens from 50 to 135mm
+    equivalent; Sports and Wildlife the longest autofocus reach, with a
+    teleconverter where it fits; Street a small prime near 35mm equivalent;
+    Studio 50 to 105mm equivalent; B&W and your own words the most
+    versatile zoom. The card says when the pick came from the rules.
+  - With no lenses marked, the tab explains and opens Settings > Lenses.
+- **A build number in About.** `scripts/build-app.sh` stamps each build with
+  the number of commits and the commit it was built from, so **About
+  PentaxAI** reads like "Version 0.11 (build 143, 65dee87)", with "+" after
+  the commit when the folder had changes not yet committed. The log's first
+  lines say the same.
+- PentaxUtility and its engine are unchanged.
+
 ## 0.10
 
 - **Quick checks on the Mac before anything goes to the AI.** Live View and
