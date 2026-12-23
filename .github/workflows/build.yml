@@ -29,9 +29,12 @@ jobs:
           cd PentaxUtility
           git checkout --quiet "$(git describe --tags --abbrev=0 "$(git rev-list --tags --max-count=1)")"
           git log --oneline -1
+      # The runner gives up type-checking one long expression in
+      # PentaxUtility's PhotoPixels.swift that builds on a Mac, so its limit
+      # is raised here. Nothing in either package changes for it.
       - name: Build
         working-directory: pentaxai
-        run: swift build
+        run: swift build -Xswiftc -Xfrontend -Xswiftc -solver-scope-threshold=100000000
       - name: Tests
         working-directory: pentaxai
-        run: swift run PentaxAITests
+        run: swift run -Xswiftc -Xfrontend -Xswiftc -solver-scope-threshold=100000000 PentaxAITests
