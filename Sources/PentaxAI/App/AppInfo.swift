@@ -7,7 +7,7 @@ import AppKit
 enum AppInfo {
     private static var info: [String: Any] { Bundle.main.infoDictionary ?? [:] }
 
-    /// "0.11", or "dev" when run without the app bundle.
+    /// "0.12", or "dev" when run without the app bundle.
     static var version: String { info["CFBundleShortVersionString"] as? String ?? "dev" }
 
     /// "build 143, 65dee87", or "build 12" for a build not made by the script.
@@ -17,7 +17,7 @@ enum AppInfo {
         return "build \(number), \(commit)"
     }
 
-    /// "0.11 (build 143, 65dee87)", for the log.
+    /// "0.12 (build 143, 65dee87)", for the log.
     static var versionText: String { "\(version) (\(buildText))" }
 
     /// The standard About window, with the build in place of the plain build number.

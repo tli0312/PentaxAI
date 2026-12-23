@@ -34,14 +34,21 @@ Notes for working on the code. The [README](../README.md) covers building and ru
   (`SettingsApply.swift`); and Lens Pick: the options a bag gives on a
   camera, teleconverters included (`LensOptions.swift`), and the rules, the
   prompt, the schema limited to your lenses and the checks on the reply
-  (`LensPick.swift`).
+  (`LensPick.swift`); and Shoot Plan: the sun, moon and Milky Way's core
+  and when they cross the heights that matter (`SkyCalc.swift`), places,
+  typed coordinates and recent places (`ShootPlace.swift`), the Open-Meteo
+  call and its marks per photo type (`ShootWeather.swift`), star limits
+  (`StarLimits.swift`), and the facts, prompt, number check and template
+  for the plan in words (`ShootPlan.swift`).
 - `Resources/Guides`: the coach's guide for each kind of photography, plain
   text that `scripts/build-app.sh` copies into the app.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
   sidebar's four sections (AI Coach with Live View, horizon from Vision,
-  Photo Review, Settings Check and Lens Pick; Camera Report; Manual Helper;
-  Settings with AI Server, Manuals, Thresholds and Lenses). The Lens Helper's
-  window side is in `Sources/PentaxAI/Lenses`.
+  Photo Review, Settings Check, Lens Pick and Shoot Plan; Camera Report;
+  Manual Helper; Settings with AI Server, Manuals, Thresholds and Lenses).
+  The Lens Helper's window side is in `Sources/PentaxAI/Lenses`, and Shoot
+  Plan's, with its place lookup on Apple's MapKit, in
+  `Sources/PentaxAI/ShootPlan`.
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, the privacy check, and
   `generate-lens-list.py`, which makes the lens list from ExifTool's.
@@ -56,7 +63,7 @@ When PentaxUtility gets a fix, `scripts/update-engine.sh` fetches it, shows what
 
 ## Tests
 
-`swift run PentaxAITests` runs every test without a camera, a network or an AI server; the AI tests use a fake server. The run ends with a line saying how many tests passed.
+`swift run PentaxAITests` runs every test without a camera, a network or an AI server; the AI tests use a fake server. Shoot Plan's sky tests compare against almanac times from PyEphem, and its weather tests use a saved Open-Meteo reply. The run ends with a line saying how many tests passed.
 
 `PENTAXAI_FACE_SAMPLES=/path/to/faces swift run PentaxAITests` also checks the closed-eyes badge on your own photos, kept in `open` and `closed` folders there. Those photos never go in the repository.
 

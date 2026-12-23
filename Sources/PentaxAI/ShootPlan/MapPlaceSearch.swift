@@ -19,7 +19,7 @@ struct MapPlaceSearch: PlaceSearching {
     func search(_ text: String) async throws -> [ShootPlace] {
         let matches: [Match]
         do {
-            matches = try await Task { @MainActor () -> [Match] in
+            matches = try await Task { @MainActor () async throws -> [Match] in
                 let request = MKLocalSearch.Request()
                 request.naturalLanguageQuery = text
                 request.resultTypes = [.address, .pointOfInterest]

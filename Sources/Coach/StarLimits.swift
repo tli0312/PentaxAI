@@ -93,7 +93,7 @@ public enum StarLimits {
             limits.append(StarLimit(lensName: o.lens.name, focal: o.focalMin, aperture: o.apertureWide, seconds: seconds))
         }
         limits.sort { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.lensName < $1.lensName }
-        return StarLimitSet(rule: pixel.map { .npf(pixelSize: $0) } ?? .fiveHundred, limits: limits,
+        return StarLimitSet(rule: pixel.map { StarLimitSet.Rule.npf(pixelSize: $0) } ?? StarLimitSet.Rule.fiveHundred, limits: limits,
                             astrotracer: astrotracerNote(body: body))
     }
 

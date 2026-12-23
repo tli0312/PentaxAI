@@ -376,7 +376,7 @@ public enum ShootPlanWriter {
             return template("No quick model is chosen under Settings > AI Server, so the plan was written from the numbers.")
         }
         let factText = ShootPlanText.facts(f, clock: clock)
-        let allowed = allowed(in: factText)
+        let allowedNumbers = allowed(in: factText)
         var useSchema = true
         var extra: [ChatMessage] = []
         var attempts = 0
@@ -407,7 +407,7 @@ public enum ShootPlanWriter {
             var kept: [String] = []
             var dropped: [String] = []
             for sentence in parsed.sentences {
-                let bad = unexpected(in: sentence, allowed: allowed)
+                let bad = unexpected(in: sentence, allowed: allowedNumbers)
                 if bad.isEmpty { kept.append(sentence) } else { dropped.append(contentsOf: bad.filter { !dropped.contains($0) }) }
             }
             let droppedCount = parsed.sentences.count - kept.count

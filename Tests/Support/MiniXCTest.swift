@@ -93,6 +93,18 @@ func XCTAssertNil(_ expression: @autoclosure () throws -> Any?,
     }
 }
 
+func XCTAssertNotNil(_ expression: @autoclosure () throws -> Any?,
+                     _ message: @autoclosure () -> String = "",
+                     file: StaticString = #filePath, line: UInt = #line) {
+    do {
+        if try expression() == nil {
+            TestLog.shared.fail("value is nil\(note(message()))", file: file, line: line)
+        }
+    } catch {
+        TestLog.shared.fail("threw \(error)\(note(message()))", file: file, line: line)
+    }
+}
+
 func XCTAssertThrowsError<T>(_ expression: @autoclosure () throws -> T,
                              _ message: @autoclosure () -> String = "",
                              file: StaticString = #filePath, line: UInt = #line,

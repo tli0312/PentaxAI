@@ -207,10 +207,10 @@ public enum WeatherClient {
     /// past midnight).
     public static func fetch(place: ShootPlace, day: ShootDay, fetcher: WebFetching,
                              timeout: TimeInterval = 20) async throws -> [WeatherHour] {
-        let url = url(place: place, first: day, last: day.adding(days: 1))
+        let address = url(place: place, first: day, last: day.adding(days: 1))
         let data: Data
         do {
-            data = try await fetcher.get(url, timeout: timeout)
+            data = try await fetcher.get(address, timeout: timeout)
         } catch let problem as WeatherProblem {
             throw problem
         } catch {

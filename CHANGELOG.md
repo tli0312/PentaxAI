@@ -2,6 +2,45 @@
 
 What changed in each version of PentaxAI, newest first. The [README](README.md) describes the app as it is now.
 
+## 0.12
+
+- **Shoot Plan in AI Coach.** A fifth tab after Lens Pick, with the same ten
+  photo types and your own words. Type a place by name or as coordinates,
+  pick a date and press **Plan the Shoot**. Everything is shown in the
+  place's own time zone.
+  - **Light:** sunrise and sunset with the sun's compass direction, and the
+    morning and evening golden hours (the sun from 4° below the horizon to
+    6° above) and blue hours (6° to 4° below). Near the poles the card says
+    when the sun doesn't rise or set, or stays low all day.
+  - **Night sky:** the moon's phase, how much is lit, moonrise and moonset,
+    full darkness (the sun 18° down), the dark hours with the moon down, and
+    when the Milky Way's core is more than 10° up while it's dark, with its
+    highest point and direction.
+  - **Weather:** Open-Meteo's hourly forecast for the day and the morning
+    after (cloud by height, chance of rain, wind, temperature), with a good,
+    fair or poor mark per hour for the photo type, up to 16 days ahead. A
+    **Get weather** checkbox, on unless you turn it off, skips it. Units
+    follow the Mac's region. The card credits Open-Meteo with a link.
+  - **Lens:** Lens Pick's choice and runner-up from your bag.
+  - **Star limits** for Astro: the longest exposure before stars trail for
+    each lens in the bag, by the NPF rule with the body's pixel size (K-1,
+    KP, K-3 Mark III and other bodies), or the 500 rule with no camera, and
+    what Astrotracer needs on the body.
+  - **The plan in words:** a few sentences from the quick model, which may
+    use only the times and numbers on the page; a sentence with any other
+    number is left out and the card says so. One more try when more than
+    one sentence fails, and a template from the numbers without a server.
+  - **Recent places:** the last 20 places found, with coordinates and time
+    zone, so planning for one again needs no lookup and works offline. Plans
+    aren't saved. Typed coordinates work offline with the time zone guessed
+    from the longitude, and the page says so. **Not This Place?** offers the
+    map search's other matches.
+  - **Online only when asked:** the place name goes to Apple's map search
+    and the coordinates and dates to Open-Meteo, only when you press Plan
+    the Shoot. The sun, moon and Milky Way are worked out on the Mac (NOAA
+    and Meeus formulas), within a minute or two of almanac times.
+- About PentaxAI shows 0.12.
+
 ## 0.11
 
 - **Lens Helper: Settings > Lenses.** A fourth page under Settings, after
