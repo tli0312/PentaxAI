@@ -102,6 +102,10 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 # and the commit itself, with "+" when there were changes not yet committed.
 if git rev-parse --git-dir >/dev/null 2>&1; then
     build_number="$(git rev-list --count HEAD)"
+    # A shallow clone can't count its commits: keep Info.plist's number.
+    if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+        build_number="$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")"
+    fi
     build_commit="$(git rev-parse --short=7 HEAD)"
     if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then build_commit+="+"; fi
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$APP/Contents/Info.plist"
