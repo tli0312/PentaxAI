@@ -145,6 +145,8 @@ For the moment before you shoot. Pick what you're about to shoot, or write it in
 
 ### Lens Pick
 
+![Lens Pick for a portrait on full frame, with the FA* 85mm F1.4 as the best pick and the D FA* 50mm F1.4 as the runner-up, each with its reason and an aperture to start from](docs/screenshots/lens-pick.png)
+
 For choosing the lens before you go out or before you shoot. Pick what you're about to shoot, or write it in your own words ("kids' football on a cloudy evening"), and press **Pick a Lens**. Lens Pick picks from the lenses you marked under [Settings > Lenses](#settings--lenses), and only those.
 
 - **A pick and a runner-up**, each with a reason in a sentence or two and an aperture to start from, shown as text. Nothing on the camera changes.
@@ -152,6 +154,7 @@ For choosing the lens before you go out or before you shoot. Pick what you're ab
 - **Teleconverters** you own are offered with the lenses they fit, as the focal length and aperture the pair gives: a 300mm F4 with a 1.4x shows as 420mm F5.6.
 - **The K-1 with a DA lens:** the card says the K-1 shoots in crop mode (about 15 MP) with it, and a full-frame lens wins when both suit.
 - **The lens on the camera** wins when it suits about as well as the best, and the card says so. M42, K and M lenses get a note to set the aperture on the lens ring.
+- **Pick Again** asks once more, after you change the photo type, the format or the words. The line under the cards says which AI model picked, or that the rules did, and how long it took.
 - **Only your lenses.** The AI may only answer with your lenses' ids, and its answer is checked when it arrives. With no AI server, or when the AI's answer doesn't pass the checks, a simple rule for each photo type picks instead, and the card says so.
 
 ### Photo types and guides
@@ -187,13 +190,15 @@ Ask a question about a setting or a menu in plain words ("How do I turn on Astro
 - **Search runs on your Mac.** The manuals are indexed in a small database on your Mac, searched by keyword and by meaning. The meaning search uses BAAI's bge-small-en-v1.5 model (about 134 MB), which the app downloads from Hugging Face when you ask and runs itself, with no Python and no server.
 - **Without an AI server**, the helper shows the closest manual pages instead of an answer.
 
-![Settings > Manuals with the Manuals folder, the manuals downloaded from Ricoh, the search model on this Mac and the search index](docs/screenshots/settings-manuals.png)
+![Settings > Manuals with the Manuals folder, five manuals downloaded from Ricoh (KP, K-1, K-3 Mark III, K10D and K100D), the bge-small-en-v1.5 search model on this Mac and the search index for each manual](docs/screenshots/settings-manuals.png)
 
-**Settings > Manuals** downloads the English operating manuals from Ricoh's site. The list starts with the KP, K-1, K-1 Mark II and K-3 Mark III, and **Edit List…** adds other bodies. When a camera connects and its manual isn't there, the app offers to download it. The same page downloads, tests and deletes the search model, and shows what's indexed.
+**Settings > Manuals** downloads the English operating manuals from Ricoh's site. The list starts with the KP, K-1, K-1 Mark II and K-3 Mark III, and **Edit List…** adds other bodies, such as the K10D and K100D above. **Show** opens a manual, and **Download Again** fetches a fresh copy. Under **Search index**, each manual is matched to its camera, with how many pages and pieces were indexed, so the Manual Helper searches the right manual for the connected body. When a camera connects and its manual isn't there, the app offers to download it. The same page downloads, tests and deletes the search model, and shows what's indexed.
 
 ## Settings > Lenses
 
-Mark the lenses you own, for [Lens Pick](#lens-pick). The page has two sides: the lens list on the left, and on the right the lens on the camera, your bag, and your adapters and teleconverters.
+![Settings > Lenses, with the lens list and its In my bag switches on the left, and on the right the lens on the camera and a bag of 25 lenses, each with its focal length, aperture, format and Edit button](docs/screenshots/settings-lenses.png)
+
+Mark the lenses you own, for [Lens Pick](#lens-pick). The page has two sides: the lens list on the left, and on the right the lens on the camera, your bag, and your adapters and teleconverters. Switch a lens on in the list and it joins **In my bag** on the right, with a count; **Edit…** beside it corrects its details.
 
 - **The lens list:** 189 K-mount lenses from ExifTool's Pentax lens list, Pentax first, each with an **In my bag** switch and its focal length, widest aperture, format and traits (macro, fisheye, weather sealed) read from its name. Search by name, filter by maker or format, or show only your bag. The list scrolls on its own, so it stays where you are as you switch lenses on. A lens that reports the same code as another lens is marked **Shares a code**.
 - **Add a Lens by Hand** for lenses the list lacks, such as Takumar, K and M primes, with their type (autofocus, A series, K or M, or M42), focal length, aperture and format. **Edit…** corrects any lens's details, and your corrections stay when the list is updated.
