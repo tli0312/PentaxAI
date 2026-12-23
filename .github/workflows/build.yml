@@ -17,11 +17,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: pentaxai
-      - name: Newest Xcode on the runner
+      - name: Xcode
         run: |
-          ls -d /Applications/Xcode*.app
-          newest="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-          sudo xcode-select -s "$newest"
+          sudo xcode-select -s /Applications/Xcode_16.4.app
           swift --version
       - name: PentaxUtility at its newest release tag
         run: |
@@ -29,12 +27,16 @@ jobs:
           cd PentaxUtility
           git checkout --quiet "$(git describe --tags --abbrev=0 "$(git rev-list --tags --max-count=1)")"
           git log --oneline -1
-      # The runner gives up type-checking one long expression in
-      # PentaxUtility's PhotoPixels.swift that builds on a Mac, so its limit
-      # is raised here. Nothing in either package changes for it.
-      - name: Build
+      # The targets that don't need PentaxUtility's ToolKit build first, so
+      # they're checked even when the runner can't build the rest.
+      - name: Build AIClient, ManualIndex and Coach
         working-directory: pentaxai
-        run: swift build -Xswiftc -Xfrontend -Xswiftc -solver-scope-threshold=100000000
+        run: |
+          swift build --target ManualIndex
+          swift build --target Coach
+      - name: Build everything
+        working-directory: pentaxai
+        run: swift build
       - name: Tests
         working-directory: pentaxai
-        run: swift run -Xswiftc -Xfrontend -Xswiftc -solver-scope-threshold=100000000 PentaxAITests
+        run: swift run PentaxAITests
