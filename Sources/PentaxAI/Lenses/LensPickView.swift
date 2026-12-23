@@ -28,6 +28,10 @@ struct LensPickView: View {
             }
         }
         .frame(minWidth: 440)
+        // Read which lens is on whenever a camera connects, or another one does.
+        .task(id: "\(link.isTethered) \(link.camera?.deviceModel ?? "")") {
+            if link.isTethered { await lenses.readMounted() }
+        }
     }
 
     private var header: some View {

@@ -56,6 +56,58 @@ extension PentaxStatusBlock {
     }
 }
 
+extension PentaxStatusBlock {
+    /// The places in one read where the lens code is one of `codes`: the
+    /// codes of a lens known from a photo taken just before. Codes with
+    /// model 0 (the shared manual-lens codes) never count.
+    public static func lensPlaces(in raw: [UInt8], codes: [UInt32]) -> [LensOffsets] {
+        let wanted = Set(codes.filter { $0 & 0xFFFF != 0 })
+        guard !wanted.isEmpty, raw.count >= 8 else { return [] }
+        var out: [LensOffsets] = []
+        var offset = 0
+        while offset + 8 <= raw.count {
+            if !restless.contains(offset) {
+                for gap in [12, 4, 8, 16] where offset + gap + 4 <= raw.count && !restless.contains(offset + gap) {
+                    let place = LensOffsets(series: offset, model: offset + gap)
+                    if let code = lensCode(raw, offsets: place), wanted.contains(code) { out.append(place) }
+                }
+            }
+            offset += 4
+        }
+        return out
+    }
+}
+
+/// Learns where a body whose status block isn't mapped keeps its lens code,
+/// from reads made while a photo just taken names the lens. A place is
+/// trusted only once two different lenses were both found there, and it
+/// was the only place left that matched every read.
+public struct LensPlaceLearning: Codable, Equatable, Sendable {
+    /// The places that matched every read so far.
+    public var places: [LensOffsets] = []
+    /// The lenses (list ids) those reads were made with.
+    public var lenses: [String] = []
+
+    public init() {}
+
+    /// Adds a read made with `lens` on the camera. Returns the place once
+    /// it's sure; until then, nil.
+    public mutating func add(block: [UInt8], lens: CatalogLens) -> LensOffsets? {
+        let found = PentaxStatusBlock.lensPlaces(in: block, codes: lens.codes)
+        guard !found.isEmpty else { return nil }
+        let kept = places.isEmpty ? found : places.filter { found.contains($0) }
+        if kept.isEmpty {
+            // Nothing in common with the earlier reads: start again from this one.
+            places = found
+            lenses = [lens.id]
+            return nil
+        }
+        places = kept
+        if !lenses.contains(lens.id) { lenses.append(lens.id) }
+        return lenses.count >= 2 && places.count == 1 ? places[0] : nil
+    }
+}
+
 /// The lens on the camera, matched to your bag.
 public enum MountedLens: Sendable, Equatable {
     /// A lens in your bag.
@@ -68,6 +120,16 @@ public enum MountedLens: Sendable, Equatable {
     case noneOfKind(LensKind)
     /// The camera reports no lens, or one the list doesn't name.
     case unknown(String)
+
+    /// The listed lens this means, if any, for learning where a body keeps
+    /// its lens code.
+    public var catalogLens: CatalogLens? {
+        switch self {
+        case .inBag(let lens, _): return lens.catalogID.flatMap { LensCatalog.lens(id: $0) }
+        case .notInBag(let listed): return listed
+        default: return nil
+        }
+    }
 
     /// The bag lens this means, if any.
     public var bagLens: BagLens? {

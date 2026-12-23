@@ -122,6 +122,7 @@ await runTest("MountedLensTests.testTheK1StatusBlockGivesTheLensCode") { try Mou
 await runTest("MountedLensTests.testListedLensesInAndOutOfTheBag") { MountedLensTests().testListedLensesInAndOutOfTheBag() }
 await runTest("MountedLensTests.testManualLensesAreFoundByKind") { MountedLensTests().testManualLensesAreFoundByKind() }
 await runTest("MountedLensTests.testThePhotosLensNameIsMatchedToTheBag") { MountedLensTests().testThePhotosLensNameIsMatchedToTheBag() }
+await runTest("MountedLensTests.testTheLensPlaceIsLearnedFromTwoPhotosWithDifferentLenses") { try MountedLensTests().testTheLensPlaceIsLearnedFromTwoPhotosWithDifferentLenses() }
 await runTest("MountedLensTests.testTheLensFinderFindsWhereAnotherBodyKeepsTheCode") { try MountedLensTests().testTheLensFinderFindsWhereAnotherBodyKeepsTheCode() }
 
 await runTest("LiveReadingsTests.testClippingAndBrightnessAreCounted") { LiveReadingsTests().testClippingAndBrightnessAreCounted() }

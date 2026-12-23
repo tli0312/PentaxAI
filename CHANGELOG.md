@@ -11,7 +11,9 @@ What changed in each version of PentaxAI, newest first. The [README](README.md) 
     Pentax first. Each row has an **In my bag** switch, its focal length,
     widest aperture, format (full frame or APS-C), and whether it's a macro
     lens, a fisheye or weather sealed, all read from the lens's name.
-    Search it by name and filter by maker, format or In my bag. Codes that
+    Search it by name and filter by maker, format or In my bag. The list
+    has a scroll of its own beside your bag, so it stays where you are as
+    you switch lenses on. Codes that
     name no single lens ("K or M Lens", "Sigma Lens (3 255)") and 645, Q and
     GR lenses aren't listed. A lens that reports the same code as another
     lens is marked "Shares a code".
@@ -25,10 +27,13 @@ What changed in each version of PentaxAI, newest first. The [README](README.md) 
     with a tick for each lens they fit.
   - **On the camera.** With the camera connected, the page shows which lens
     is on it and offers to add it. The K-1 and K-1 Mark II report it over
-    USB. For a KP or K-3 Mark III, the **lens finder** reads the camera
-    once with one lens, once with another, and finds where that body keeps
-    the lens code; the place is kept on this Mac. Until then the lens comes
-    from the newest photo in the capture folder. A, K, M and M42 lenses all
+    USB. A KP or K-3 Mark III names it in the photos it takes: the lens
+    comes from the newest photo that camera took since it connected (never
+    an older photo or another body's), and once you've taken photos with two
+    different lenses, the app has learned where that body reports its lens
+    and reads it over USB from then on. The **lens finder** does the same by
+    hand, from two reads with different lenses. What the app learns is kept
+    on this Mac. What was read is forgotten when the camera changes. A, K, M and M42 lenses all
     report the same code for their kind, so with several of one kind the
     page asks which one is on, and remembers until the camera reports
     another lens.

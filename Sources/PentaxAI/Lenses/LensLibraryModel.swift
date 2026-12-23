@@ -1,4 +1,5 @@
 import Coach
+import Combine
 import Foundation
 import ImageIO
 import ManualIndex
@@ -8,8 +9,10 @@ import ToolKit
 /// The collection is one file, Application Support/PentaxAI/Lenses.json.
 /// The lens on the camera is read from the status block over USB where
 /// its place is known (the K-1 and K-1 Mark II built in, other bodies once
-/// the lens finder has found it), otherwise from the newest photo in the
-/// capture folder. Nothing on the camera changes.
+/// the app has learned it from two photos with different lenses, or the lens
+/// finder has found it), otherwise from the newest photo this camera took
+/// since it connected. What was read is forgotten when the camera changes.
+/// Nothing on the camera changes.
 @MainActor
 final class LensLibraryModel: ObservableObject {
     enum MakerFilter: String, CaseIterable, Identifiable {
@@ -76,6 +79,11 @@ final class LensLibraryModel: ObservableObject {
 
     private static let choiceKey = "Lenses.manualChoice"
     private static let offsetsKeyPrefix = "Lenses.statusBlockOffsets."
+    private static let learningKeyPrefix = "Lenses.learning."
+    /// When the camera on the link connected, so only photos it took since
+    /// then can name its lens.
+    private var connectedAt: Date?
+    private var cancellables: Set<AnyCancellable> = []
 
     init(helper: ManualHelperModel, link: CameraLink, captureFolder: URL) {
         self.helper = helper
@@ -87,6 +95,20 @@ final class LensLibraryModel: ObservableObject {
         let loaded = LensBagStore.load(url)
         bag = loaded.bag
         note = loaded.note
+        // A new camera, or none: what was read about the last one no longer holds.
+        link.$camera
+            .removeDuplicates()
+            .sink { [weak self] summary in
+                Task { @MainActor in self?.cameraChanged(connected: summary != nil) }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func cameraChanged(connected: Bool) {
+        mounted = nil
+        finder = nil
+        finderNote = nil
+        connectedAt = connected ? Date() : nil
     }
 
     // MARK: The list
@@ -229,7 +251,9 @@ final class LensLibraryModel: ObservableObject {
         }
         readingMounted = true
         defer { readingMounted = false }
+        lastBlock = nil
         if let snapshot = await helper.readCamera(for: "", always: true) {
+            lastBlock = snapshot.statusBlock.isEmpty ? nil : snapshot.statusBlock
             if let offsets = lensOffsets(for: snapshot.body),
                let code = PentaxStatusBlock.lensCode(snapshot.statusBlock, offsets: offsets) {
                 forgetChoiceUnless(code)
@@ -238,18 +262,60 @@ final class LensLibraryModel: ObservableObject {
                 return mounted
             }
         }
-        // The status block doesn't say: the newest photo's EXIF may.
-        if let photo = PhotoFile.list(captureFolder).first, let name = Self.lensName(of: photo.url) {
+        // The status block doesn't say yet: a photo this camera took since it
+        // connected may, and it teaches the app where the block keeps the lens.
+        let body = connectedBody ?? ""
+        if let found = newestPhotoFromThisCamera(body: body) {
+            let (photo, name) = found
             let lens = MountedLens.resolve(photoLens: name, bag: bag) ?? .unknown(name)
-            let when = photo.modified.formatted(date: .abbreviated, time: .shortened)
-            mounted = Mounted(lens: lens, code: nil,
-                              source: "From the newest photo in the capture folder, \(photo.name) (\(when)). Take a picture to check it.",
-                              readAt: Date())
+            var source = "From \(photo.name), the newest photo this camera took."
+            if let block = lastBlock, let listed = lens.catalogLens, learn(block: block, lens: listed, body: body) {
+                source += " The app has now learned where the \(body) reports its lens, so from the next read it comes over USB."
+            } else {
+                source += " Take a photo with another lens too, and the app learns to read this body's lens over USB."
+            }
+            mounted = Mounted(lens: lens, code: nil, source: source, readAt: Date())
             return mounted
         }
-        mounted = Mounted(lens: .unknown("Not known: the app can't read this body's lens over USB yet, and no photo in the capture folder names one"),
+        mounted = Mounted(lens: .unknown("Not known yet: the app can't read this body's lens over USB until it has learned where to look. Take a picture and the lens comes from the photo."),
                           code: nil, source: "", readAt: Date())
         return mounted
+    }
+
+    /// The status block from the last read, for learning the lens place.
+    private var lastBlock: [UInt8]?
+
+    /// The newest photo in the capture folder taken by this camera since it
+    /// connected, with the lens name in its EXIF. An older photo, or one from
+    /// another body, may show a lens that's no longer on the camera.
+    private func newestPhotoFromThisCamera(body: String) -> (PhotoFile, String)? {
+        guard let since = connectedAt?.addingTimeInterval(-2) else { return nil }
+        for photo in PhotoFile.list(captureFolder).prefix(20) where photo.modified >= since {
+            guard let exif = Self.exif(of: photo.url), let name = exif.lens?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !name.isEmpty else { continue }
+            if let model = exif.model, !body.isEmpty, !ManualCatalog.sameBody(model, body) { continue }
+            return (photo, name)
+        }
+        return nil
+    }
+
+    /// Adds a read to what the app has learned about this body's lens place.
+    /// True when the place is now known and kept.
+    private func learn(block: [UInt8], lens: CatalogLens, body: String) -> Bool {
+        guard !body.isEmpty, PentaxStatusBlock.builtInLensOffsets(body: body) == nil, savedOffsets(for: body) == nil else { return false }
+        let key = Self.learningKeyPrefix + Self.bodyKey(body)
+        var learning = UserDefaults.standard.data(forKey: key)
+            .flatMap { try? JSONDecoder().decode(LensPlaceLearning.self, from: $0) } ?? LensPlaceLearning()
+        let place = learning.add(block: block, lens: lens)
+        if let place {
+            UserDefaults.standard.set([place.series, place.model], forKey: Self.offsetsKeyPrefix + Self.bodyKey(body))
+            UserDefaults.standard.removeObject(forKey: key)
+            link.record("Lens place learned from photos: \(body) keeps its lens code at status block offsets \(place.series) and \(place.model)")
+            return true
+        }
+        if let data = try? JSONEncoder().encode(learning) { UserDefaults.standard.set(data, forKey: key) }
+        link.record("Learning the \(body)'s lens place: \(learning.places.count) places match, after \(learning.lenses.count) lens(es)")
+        return false
     }
 
     /// For a manual lens kind you own several of: which one is on the camera.
@@ -273,11 +339,11 @@ final class LensLibraryModel: ObservableObject {
         }
     }
 
-    /// The lens name in a photo's EXIF.
-    nonisolated static func lensName(of url: URL) -> String? {
+    /// A photo's EXIF.
+    nonisolated static func exif(of url: URL) -> PhotoExif? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] else { return nil }
-        return PhotoExif(properties: properties).lens?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return PhotoExif(properties: properties)
     }
 
     // MARK: The lens finder
@@ -351,6 +417,7 @@ final class LensLibraryModel: ObservableObject {
     func forgetSavedOffsets() async {
         guard let body = connectedBody else { return }
         UserDefaults.standard.removeObject(forKey: Self.offsetsKeyPrefix + Self.bodyKey(body))
+        UserDefaults.standard.removeObject(forKey: Self.learningKeyPrefix + Self.bodyKey(body))
         await readMounted()
     }
 }

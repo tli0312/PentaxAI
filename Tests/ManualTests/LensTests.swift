@@ -298,6 +298,40 @@ final class MountedLensTests: XCTestCase {
         XCTAssertNil(MountedLens.resolve(photoLens: "Canon EF 50mm", bag: bag))
     }
 
+    func testTheLensPlaceIsLearnedFromTwoPhotosWithDifferentLenses() throws {
+        let d2470 = listedLens("HD PENTAX-D FA 24-70mm F2.8 ED SDM WR")
+        let d85 = listedLens("HD PENTAX-D FA 85mm F1.4 ED SDM AW")
+        // With the 24-70 on, its code (8, 62) is at 500/512, and by chance
+        // also at 200/212.
+        let first = block([200: 8, 212: 0x3E, 500: 8, 512: 0x3E], count: 700)
+        var learning = LensPlaceLearning()
+        XCTAssertNil(learning.add(block: first, lens: d2470))
+        XCTAssertEqual(learning.places.count, 2)
+        // The same lens again teaches nothing new.
+        XCTAssertNil(learning.add(block: first, lens: d2470))
+        // A read where the lens isn't found at all changes nothing.
+        XCTAssertNil(learning.add(block: block([:], count: 700), lens: d85))
+        XCTAssertEqual(learning.lenses, [d2470.id])
+        // With the 85 on, only 500/512 still matches: that's the place.
+        let second = block([200: 8, 212: 0x3E, 500: 8, 512: 0x42], count: 700)
+        XCTAssertEqual(learning.add(block: second, lens: d85), LensOffsets(series: 500, model: 512))
+        // A read that shares no place with the earlier ones starts again.
+        var other = LensPlaceLearning()
+        _ = other.add(block: first, lens: d2470)
+        XCTAssertNil(other.add(block: block([300: 8, 312: 0x42], count: 700), lens: d85))
+        XCTAssertEqual(other.places, [LensOffsets(series: 300, model: 312)])
+        XCTAssertEqual(other.lenses, [d85.id])
+        // It round-trips, since the app keeps it between reads.
+        let data = try JSONEncoder().encode(other)
+        XCTAssertEqual(try JSONDecoder().decode(LensPlaceLearning.self, from: data), other)
+        // A photo's lens maps to its list row.
+        var bag = LensBag()
+        bag.setInBag(d85, true)
+        XCTAssertEqual(MountedLens.resolve(code: 0x080042, bag: bag).catalogLens, d85)
+        XCTAssertEqual(MountedLens.notInBag(d2470).catalogLens, d2470)
+        XCTAssertNil(MountedLens.unknown("x").catalogLens)
+    }
+
     func testTheLensFinderFindsWhereAnotherBodyKeepsTheCode() throws {
         // A made-up block with the lens at 500 and 512, read with the D FA
         // 24-70 (8, 62) and then the D FA 85 (8, 66). Other words change too.
@@ -308,6 +342,10 @@ final class MountedLensTests: XCTestCase {
         XCTAssertEqual(place, LensOffsets(series: 500, model: 512))
         XCTAssertEqual(PentaxStatusBlock.lensCode(before, offsets: place), 0x08003E)
         XCTAssertEqual(PentaxStatusBlock.lensCode(after, offsets: place), 0x080042)
+        // One read with a lens known from a photo finds where its code is.
+        let d2470 = listedLens("HD PENTAX-D FA 24-70mm F2.8 ED SDM WR")
+        XCTAssertEqual(PentaxStatusBlock.lensPlaces(in: before, codes: d2470.codes).first, place)
+        XCTAssertTrue(PentaxStatusBlock.lensPlaces(in: before, codes: [0x010000]).isEmpty, "shared manual codes never count")
         // The same lens twice, or reads of different sizes, find nothing.
         XCTAssertTrue(PentaxStatusBlock.lensCandidates(before: before, after: before).isEmpty)
         XCTAssertTrue(PentaxStatusBlock.lensCandidates(before: before, after: Array(after.prefix(400))).isEmpty)

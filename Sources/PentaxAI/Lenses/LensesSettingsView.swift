@@ -12,27 +12,28 @@ struct LensesSettingsView: View {
     @State private var addingOwn = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Lenses").font(.title2.weight(.semibold))
-                    Text("Mark the lenses you own. Lens Pick in AI Coach picks from these, and only these, for each shot.")
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        // The lens list has a scroll of its own, apart from the bag: a switch
+        // adds a row to the bag, and in one long page that change in height
+        // could send the list back to the top.
+        HSplitView {
+            listPane
+                .frame(minWidth: 380, idealWidth: 460)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let note = model.note {
+                        Label(note, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    cameraSection
+                    bagSection
+                    addOnsSection
                 }
-                if let note = model.note {
-                    Label(note, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                cameraSection
-                bagSection
-                addOnsSection
-                listSection
+                .padding(20)
+                .frame(maxWidth: 560, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .padding(20)
-            .frame(maxWidth: 760, alignment: .topLeading)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(minWidth: 320, idealWidth: 420)
         }
         .sheet(item: $editing) { lens in
             LensEditor(lens: lens, isNew: false,
@@ -44,7 +45,8 @@ struct LensesSettingsView: View {
             LensEditor(lens: BagLens(id: "", catalogID: nil, name: "", details: LensDetails(format: .fullFrame, kind: .kOrM)),
                        isNew: true, save: { model.addOwn(name: $0.name, details: $0.details) })
         }
-        .task(id: link.isTethered) {
+        // Read again whenever a camera connects, or another one does.
+        .task(id: "\(link.isTethered) \(link.camera?.deviceModel ?? "")") {
             if link.isTethered { await model.readMounted() }
         }
     }
@@ -162,43 +164,47 @@ struct LensesSettingsView: View {
 
     // MARK: The list
 
-    private var listSection: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    TextField("Search, such as \"DA 35\" or \"Limited\"", text: $model.search)
-                        .textFieldStyle(.roundedBorder)
-                    Picker("Maker", selection: $model.maker) {
-                        ForEach(LensLibraryModel.MakerFilter.allCases) { Text($0.title).tag($0) }
-                    }
-                    .labelsHidden()
-                    .frame(width: 120)
-                    Picker("Format", selection: $model.format) {
-                        ForEach(LensLibraryModel.FormatFilter.allCases) { Text($0.title).tag($0) }
-                    }
-                    .labelsHidden()
-                    .frame(width: 120)
-                    Toggle("In my bag only", isOn: $model.onlyInBag)
+    private var listPane: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Lenses").font(.title2.weight(.semibold))
+                Text("Mark the lenses you own. Lens Pick in AI Coach picks from these, and only these, for each shot.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            TextField("Search, such as \"DA 35\" or \"Limited\"", text: $model.search)
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Picker("Maker", selection: $model.maker) {
+                    ForEach(LensLibraryModel.MakerFilter.allCases) { Text($0.title).tag($0) }
                 }
-                let rows = model.visible
+                .labelsHidden()
+                .frame(width: 120)
+                Picker("Format", selection: $model.format) {
+                    ForEach(LensLibraryModel.FormatFilter.allCases) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 120)
+                Toggle("In my bag only", isOn: $model.onlyInBag)
+                Spacer()
+            }
+            let rows = model.visible
+            List(rows) { lens in
+                ListRow(lens: lens, model: model, edit: { editing = $0 })
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: true))
+            .overlay {
                 if rows.isEmpty {
                     Text("No lens in the list matches. A lens the list lacks can be added by hand.")
                         .foregroundStyle(.secondary)
+                        .padding()
                 }
-                LazyVStack(alignment: .leading, spacing: 6) {
-                    ForEach(rows) { lens in
-                        ListRow(lens: lens, model: model, edit: { editing = $0 })
-                        Divider()
-                    }
-                }
-                Text("From ExifTool's Pentax lens list. Codes it names only by maker (\"Sigma Lens\"), and 645, Q and GR lenses, aren't listed. A lens marked \"shares a code\" reports the same code as another lens, so the camera can't tell the two apart.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(4)
-        } label: {
-            Text("Lens list (\(LensCatalog.lenses.count))").font(.headline)
+            Text("\(LensCatalog.lenses.count) lenses from ExifTool's Pentax lens list. Codes it names only by maker (\"Sigma Lens\"), and 645, Q and GR lenses, aren't listed. A lens marked \"Shares a code\" reports the same code as another lens, so the camera can't tell the two apart.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(16)
     }
 }
 
