@@ -11,7 +11,8 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Intel: GitHub's Apple silicon runners are often full.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
