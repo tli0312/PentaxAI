@@ -97,6 +97,18 @@ else
 fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
+# A build number that's new with every commit, so About and the log say
+# exactly which build this is: the number of commits as the build number,
+# and the commit itself, with "+" when there were changes not yet committed.
+if git rev-parse --git-dir >/dev/null 2>&1; then
+    build_number="$(git rev-list --count HEAD)"
+    build_commit="$(git rev-parse --short=7 HEAD)"
+    if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then build_commit+="+"; fi
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Add :PentaxAIBuildCommit string $build_commit" "$APP/Contents/Info.plist"
+    echo "==> Version $(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist") (build $build_number, $build_commit)"
+fi
+
 # The coach's guides, one plain text file for each kind of photography.
 # Your own edited copies live in ~/Library/Application Support/PentaxAI/Guides
 # and are used instead.

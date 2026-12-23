@@ -10,6 +10,7 @@ struct LensesSettingsView: View {
     @ObservedObject var link: CameraLink
     @State private var editing: BagLens?
     @State private var addingOwn = false
+    @State private var showFinder = false
 
     var body: some View {
         // The lens list has a scroll of its own, apart from the bag: a switch
@@ -75,10 +76,20 @@ struct LensesSettingsView: View {
                     }
                     if model.finderNeeded || model.finder != nil {
                         Divider()
-                        LensFinderView(model: model)
+                        Text("This body names its lens only in its photos until the app learns where it reports the lens over USB. Take a photo with each of two different lenses and the app learns it by itself.")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        // The finder does the same by hand. Most people won't
+                        // need it, so it stays folded away.
+                        DisclosureGroup("Learn it without taking photos", isExpanded: $showFinder) {
+                            LensFinderView(model: model)
+                                .padding(.top, 4)
+                        }
+                        .font(.caption)
+                        .onAppear { if model.finder != nil { showFinder = true } }
                     } else if let saved = model.savedOffsetsForConnectedBody {
                         HStack {
-                            Text("This body's lens is read at status block offsets \(saved.text), found with the lens finder.")
+                            Text("This body's lens is read over USB at status block offsets \(saved.text), learned on this Mac.")
                                 .font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             Button("Forget") { Task { await model.forgetSavedOffsets() } }
@@ -265,7 +276,6 @@ private struct LensFinderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Lens finder").font(.subheadline.weight(.semibold))
             if let finder = model.finder {
                 if finder.second == nil {
                     Text("Now put another autofocus lens from the list on the camera, then read again.")
@@ -293,7 +303,7 @@ private struct LensFinderView: View {
                     Button("Start Again") { model.cancelFinder() }
                 }
             } else {
-                Text("The app doesn't know where this body reports its lens yet, so the lens comes from the newest photo. To find it, read once with one autofocus lens on, then swap lenses and read again. Nothing on the camera changes.")
+                Text("Read once with one autofocus lens on, then swap to another autofocus lens and read again. The app then knows where this body reports its lens, without photos. Nothing on the camera changes.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Read with This Lens") { Task { await model.finderReadFirst() } }

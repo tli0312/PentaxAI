@@ -45,3 +45,8 @@ jobs:
       - name: Tests
         working-directory: pentaxai
         run: swift run PentaxAITests
+      - name: Build the app with its build number
+        working-directory: pentaxai
+        run: |
+          ARCHS=x86_64 bash scripts/build-app.sh
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" -c "Print :PentaxAIBuildCommit" build/PentaxAI.app/Contents/Info.plist

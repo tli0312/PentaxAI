@@ -68,6 +68,11 @@ What changed in each version of PentaxAI, newest first. The [README](README.md) 
     Studio 50 to 105mm equivalent; B&W and your own words the most
     versatile zoom. The card says when the pick came from the rules.
   - With no lenses marked, the tab explains and opens Settings > Lenses.
+- **A build number in About.** `scripts/build-app.sh` stamps each build with
+  the number of commits and the commit it was built from, so **About
+  PentaxAI** reads like "Version 0.11 (build 143, 65dee87)", with "+" after
+  the commit when the folder had changes not yet committed. The log's first
+  lines say the same.
 - PentaxUtility and its engine are unchanged.
 
 ## 0.10

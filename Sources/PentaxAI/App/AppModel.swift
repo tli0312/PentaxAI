@@ -210,6 +210,7 @@ final class AppModel: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        link.record("PentaxAI \(AppInfo.versionText)")
         link.start()
         status.start()
         manuals.start()
