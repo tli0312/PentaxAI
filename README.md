@@ -193,12 +193,16 @@ Ask a question about a setting or a menu in plain words ("How do I turn on Astro
 
 ## Settings > Lenses
 
-Mark the lenses you own, for [Lens Pick](#lens-pick).
+Mark the lenses you own, for [Lens Pick](#lens-pick). The page has two sides: the lens list on the left, and on the right the lens on the camera, your bag, and your adapters and teleconverters.
 
-- **The lens list:** 189 K-mount lenses from ExifTool's Pentax lens list, Pentax first, each with an **In my bag** switch and its focal length, widest aperture, format and traits (macro, fisheye, weather sealed) read from its name. Search by name, filter by maker or format, or show only your bag.
+- **The lens list:** 189 K-mount lenses from ExifTool's Pentax lens list, Pentax first, each with an **In my bag** switch and its focal length, widest aperture, format and traits (macro, fisheye, weather sealed) read from its name. Search by name, filter by maker or format, or show only your bag. The list scrolls on its own, so it stays where you are as you switch lenses on. A lens that reports the same code as another lens is marked **Shares a code**.
 - **Add a Lens by Hand** for lenses the list lacks, such as Takumar, K and M primes, with their type (autofocus, A series, K or M, or M42), focal length, aperture and format. **Edit…** corrects any lens's details, and your corrections stay when the list is updated.
 - **Adapters and teleconverters:** an **M42 adapter** switch (M42 lenses are offered only while it's on) and your teleconverters, each with the lenses it fits.
-- **On the camera:** with the camera connected, the page shows which lens is on it. The K-1 and K-1 Mark II report it over USB. A KP or K-3 Mark III names it in the photos it takes, so the lens comes from the newest photo that camera took since it connected. Once you've taken photos with two different lenses, the app has learned where that body reports its lens and reads it over USB from then on; the **lens finder** does the same by hand. A, K, M and M42 lenses report one code for their whole kind, so with several of one kind the page asks which is on.
+- **On the camera:** with the camera connected, the page shows which lens is on it, with **Add to My Bag** when it isn't marked yet.
+  - **K-1 and K-1 Mark II:** read over USB.
+  - **KP, K-3 Mark III and other bodies:** the camera names the lens in the photos it takes, so take a picture (**Take Picture** in Live View saves it to the capture folder) and the lens comes from the newest photo that camera took since it connected, never an older photo or another body's. Once you've taken photos with two different lenses, the app has learned where that body reports its lens and reads it over USB from then on, on this Mac. **Learn it without taking photos** folds out a finder that does the same with two reads, one per lens.
+  - **A, K, M and M42 lenses** report one code for their whole kind, so with several of one kind the page asks which is on, and remembers until the camera reports another lens.
+  - What was read is forgotten when the camera changes, and read again when one connects.
 
 Your lenses are kept in `~/Library/Application Support/PentaxAI/Lenses.json`.
 
@@ -235,6 +239,8 @@ The universal build needs full Xcode from the Mac App Store, not only the Comman
 ```sh
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=yourprofile bash scripts/make-dmg.sh both
 ```
+
+Each build made by `scripts/build-app.sh` (and so each DMG) carries a build number, the number of commits, and the commit it was built from. **About PentaxAI** shows them, as in "Version 0.11 (build 31, 0aa530f)", and so does the first line of the log, so a bug report can name the exact build. A "+" after the commit means the folder had changes that weren't committed.
 
 To run the tests, `swift run PentaxAITests`. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains how the code is laid out, how the camera engine is kept up to date, and how to edit the coach's guides.
 
