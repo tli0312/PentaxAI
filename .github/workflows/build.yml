@@ -27,6 +27,10 @@ jobs:
           cd PentaxUtility
           git checkout --quiet "$(git describe --tags --abbrev=0 "$(git rev-list --tags --max-count=1)")"
           git log --oneline -1
+          # The runner's compiler gives up type-checking one closure in
+          # PhotoPixels.swift that builds on a Mac. Only this throwaway copy
+          # gets the closure's type spelled out; PentaxUtility isn't changed.
+          sed -i '' 's/rgba.withUnsafeBufferPointer { p in/rgba.withUnsafeBufferPointer { (p: UnsafeBufferPointer<UInt8>) -> Void in/' Sources/ToolKit/PhotoPixels.swift
       # The targets that don't need PentaxUtility's ToolKit build first, so
       # they're checked even when the runner can't build the rest.
       - name: Build AIClient, ManualIndex and Coach
