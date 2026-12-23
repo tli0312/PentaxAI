@@ -318,8 +318,8 @@ final class MountedLensTests: XCTestCase {
         // A read that shares no place with the earlier ones starts again.
         var other = LensPlaceLearning()
         _ = other.add(block: first, lens: d2470)
-        XCTAssertNil(other.add(block: block([300: 8, 312: 0x42], count: 700), lens: d85))
-        XCTAssertEqual(other.places, [LensOffsets(series: 300, model: 312)])
+        XCTAssertNil(other.add(block: block([400: 8, 412: 0x42], count: 700), lens: d85))
+        XCTAssertEqual(other.places, [LensOffsets(series: 400, model: 412)])
         XCTAssertEqual(other.lenses, [d85.id])
         // It round-trips, since the app keeps it between reads.
         let data = try JSONEncoder().encode(other)
