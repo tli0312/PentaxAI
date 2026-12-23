@@ -1,0 +1,30 @@
+# Builds PentaxAI and runs its tests on a GitHub macOS runner, against
+# PentaxUtility's newest release tag checked out next to it (Package.swift
+# takes the engine from ../PentaxUtility). No camera, network or AI server
+# is needed for the tests.
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pentaxai
+      - name: PentaxUtility at its newest release tag
+        run: |
+          git clone --quiet https://github.com/tli0312/PentaxUtility PentaxUtility
+          cd PentaxUtility
+          git checkout --quiet "$(git describe --tags --abbrev=0 "$(git rev-list --tags --max-count=1)")"
+          git log --oneline -1
+      - name: Build
+        working-directory: pentaxai
+        run: swift build
+      - name: Tests
+        working-directory: pentaxai
+        run: swift run PentaxAITests
