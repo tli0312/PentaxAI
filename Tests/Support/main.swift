@@ -111,6 +111,18 @@ await runTest("SettingsCheckTests.testAReviewGetsOneMoreTryThenKeepsWhatPasses")
 await runTest("SettingsCheckTests.testEverythingFitsAndWhenThereIsNoReview") { await SettingsCheckTests().testEverythingFitsAndWhenThereIsNoReview() }
 await runTest("SettingsCheckTests.testEachChangeSearchesTheManualForItsSetting") { SettingsCheckTests().testEachChangeSearchesTheManualForItsSetting() }
 await runTest("SettingsCheckTests.testTheOverviewComesFirstWithEachKeySetting") { await SettingsCheckTests().testTheOverviewComesFirstWithEachKeySetting() }
+await runTest("LensCatalogTests.testEveryListedLensParses") { LensCatalogTests().testEveryListedLensParses() }
+await runTest("LensCatalogTests.testNamedLensesGiveTheirDetails") { LensCatalogTests().testNamedLensesGiveTheirDetails() }
+await runTest("LensCatalogTests.testSharedAndGenericCodes") { LensCatalogTests().testSharedAndGenericCodes() }
+await runTest("LensCatalogTests.testPhotoNamesMatchListRows") { LensCatalogTests().testPhotoNamesMatchListRows() }
+await runTest("LensBagTests.testTogglesEditsAndARoundTrip") { try LensBagTests().testTogglesEditsAndARoundTrip() }
+await runTest("LensBagTests.testADamagedFileStartsEmptyAndIsKept") { try LensBagTests().testADamagedFileStartsEmptyAndIsKept() }
+await runTest("LensBagTests.testEditsSurviveAListUpdateAndOldFilesRead") { try LensBagTests().testEditsSurviveAListUpdateAndOldFilesRead() }
+await runTest("MountedLensTests.testTheK1StatusBlockGivesTheLensCode") { try MountedLensTests().testTheK1StatusBlockGivesTheLensCode() }
+await runTest("MountedLensTests.testListedLensesInAndOutOfTheBag") { MountedLensTests().testListedLensesInAndOutOfTheBag() }
+await runTest("MountedLensTests.testManualLensesAreFoundByKind") { MountedLensTests().testManualLensesAreFoundByKind() }
+await runTest("MountedLensTests.testThePhotosLensNameIsMatchedToTheBag") { MountedLensTests().testThePhotosLensNameIsMatchedToTheBag() }
+await runTest("MountedLensTests.testTheLensFinderFindsWhereAnotherBodyKeepsTheCode") { try MountedLensTests().testTheLensFinderFindsWhereAnotherBodyKeepsTheCode() }
 
 await runTest("LiveReadingsTests.testClippingAndBrightnessAreCounted") { LiveReadingsTests().testClippingAndBrightnessAreCounted() }
 await runTest("LiveReadingsTests.testOneClippedChannelCounts") { LiveReadingsTests().testOneClippedChannelCounts() }
@@ -175,6 +187,17 @@ await runTest("SettingsApplyTests.testOtherFindingsKeepTheirManualSteps") { Sett
 await runTest("CoachViewTests.testTheViewIsComparedFrameToFrame") { CoachViewTests().testTheViewIsComparedFrameToFrame() }
 await runTest("CoachViewTests.testOnlyThisViewsTipsGoWithIt") { CoachViewTests().testOnlyThisViewsTipsGoWithIt() }
 await runTest("CoachViewTests.testThePromptSaysWhenTheViewChanged") { CoachViewTests().testThePromptSaysWhenTheViewChanged() }
+await runTest("LensOptionTests.testTheBagBecomesOptionsWithTeleconvertersAndCropMode") { try LensOptionTests().testTheBagBecomesOptionsWithTeleconvertersAndCropMode() }
+await runTest("LensRulesTests.testEachPhotoTypePicksFromTheBag") { try LensRulesTests().testEachPhotoTypePicksFromTheBag() }
+await runTest("LensRulesTests.testTheLensOnTheCameraWinsACloseCall") { try LensRulesTests().testTheLensOnTheCameraWinsACloseCall() }
+await runTest("LensRulesTests.testManualLensesAndTheRing") { try LensRulesTests().testManualLensesAndTheRing() }
+await runTest("LensPickerTests.testThePromptListsOnlyYourLensesAndTheSchemaAllowsOnlyThem") { LensPickerTests().testThePromptListsOnlyYourLensesAndTheSchemaAllowsOnlyThem() }
+await runTest("LensPickerTests.testAGoodPickIsUsed") { try await LensPickerTests().testAGoodPickIsUsed() }
+await runTest("LensPickerTests.testALensYouDontOwnGetsOneMoreTryThenTheRulesPick") { try await LensPickerTests().testALensYouDontOwnGetsOneMoreTryThenTheRulesPick() }
+await runTest("LensPickerTests.testAnApertureOutOfRangeIsDroppedWithoutAskingAgain") { try await LensPickerTests().testAnApertureOutOfRangeIsDroppedWithoutAskingAgain() }
+await runTest("LensPickerTests.testNumbersFromNowhereGetOneMoreTryThenTheRulesReason") { try await LensPickerTests().testNumbersFromNowhereGetOneMoreTryThenTheRulesReason() }
+await runTest("LensPickerTests.testWithoutAServerTheRulesPick") { try await LensPickerTests().testWithoutAServerTheRulesPick() }
+await runTest("LensPickerTests.testAServerWithoutSchemaSupportIsAskedInWords") { try await LensPickerTests().testAServerWithoutSchemaSupportIsAskedInWords() }
 
 let failures = TestLog.shared.failureCount
 print(failures == 0 ? "All \(TestLog.shared.testCount) tests passed" : "\(failures) checks failed")

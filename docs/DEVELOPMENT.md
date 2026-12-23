@@ -13,7 +13,12 @@ Notes for working on the code. The [README](../README.md) covers building and ru
   Accelerate), the camera settings the helper reads (with the K-1's status
   block map and the lens list), the check on the model's cited answer
   and its note on the camera, and the Settings Check's prompt and the
-  checks on its findings.
+  checks on its findings; and the Lens Helper's data: the lens list as
+  Settings > Lenses shows it (`LensCatalog.swift`), the details read from a
+  lens's name (`LensDetails.swift`), your collection with its adapters and
+  teleconverters and the Lenses.json file (`LensBag.swift`), and the lens on
+  the camera, with the status block's lens place and the lens finder
+  (`MountedLens.swift`).
 - `Sources/Reports`: each report's verdict, prompt, charts, and the check that
   the model only used numbers it was given. It reads the runs PentaxUtility
   saves; it never writes them.
@@ -26,13 +31,17 @@ Notes for working on the code. The [README](../README.md) covers building and ru
   studio is lit; and the pre-filter (`PreFilter.swift`: sharpness, eyes,
   the badges and what clipping was measured on, with `FaceEyesDetector` on
   Vision) and which Settings Check findings Apply can send
-  (`SettingsApply.swift`).
+  (`SettingsApply.swift`); and Lens Pick: the options a bag gives on a
+  camera, teleconverters included (`LensOptions.swift`), and the rules, the
+  prompt, the schema limited to your lenses and the checks on the reply
+  (`LensPick.swift`).
 - `Resources/Guides`: the coach's guide for each kind of photography, plain
   text that `scripts/build-app.sh` copies into the app.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
   sidebar's four sections (AI Coach with Live View, horizon from Vision,
-  Photo Review and Settings Check; Camera Report; Manual Helper; Settings
-  with AI Server, Manuals and Thresholds).
+  Photo Review, Settings Check and Lens Pick; Camera Report; Manual Helper;
+  Settings with AI Server, Manuals, Thresholds and Lenses). The Lens Helper's
+  window side is in `Sources/PentaxAI/Lenses`.
 - `Tests`: run with `swift run PentaxAITests`. The AI tests use a fake server.
 - `scripts`: building the app, updating the engine, the privacy check, and
   `generate-lens-list.py`, which makes the lens list from ExifTool's.

@@ -94,6 +94,9 @@ struct MainView: View {
                 PhotoReviewView(model: app.photoReview, link: app.link)
             case .settingsCheck:
                 SettingsCheckView(model: app.settingsCheck, link: app.link)
+            case .lensPick:
+                LensPickView(model: app.lensPick, lenses: app.lenses, link: app.link,
+                             openLensSettings: { app.openSettings(.lenses) })
             }
         case .cameraReport:
             switch app.reportPage {
@@ -119,6 +122,8 @@ struct MainView: View {
                 ManualLibraryView(library: manuals)
             case .thresholds:
                 ThresholdsView(store: app.settings)
+            case .lenses:
+                LensesSettingsView(model: app.lenses, link: app.link)
             }
         }
     }
