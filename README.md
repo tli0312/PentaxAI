@@ -160,6 +160,8 @@ For choosing the lens before you go out or before you shoot. Pick what you're ab
 
 ### Shoot Plan
 
+![Shoot Plan for a landscape at Mori Headlands Trail in Pacifica on December 24, with the plan in words, then the Light card with blue and golden hours, sunrise and sunset, and the Night sky card with full darkness, a 97% full moon and the Milky Way core below 10°](docs/screenshots/shoot-plan.png)
+
 For planning a shoot before you go: when to be there, what the sky does, and which lens to bring. Type a place by name ("Point Reyes Lighthouse") or as coordinates ("37.87, -122.26"), pick a date and what you'll shoot, and press **Plan the Shoot**. Every time is in the place's own time zone, so a trip to another state reads in local time.
 
 - **Light:** sunrise and sunset with the sun's compass direction, and the morning and evening golden hours (the sun from 4° below the horizon to 6° above) and blue hours (6° to 4° below).
