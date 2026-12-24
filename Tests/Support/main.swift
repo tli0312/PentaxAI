@@ -199,6 +199,23 @@ await runTest("LensPickerTests.testAnApertureOutOfRangeIsDroppedWithoutAskingAga
 await runTest("LensPickerTests.testNumbersFromNowhereGetOneMoreTryThenTheRulesReason") { try await LensPickerTests().testNumbersFromNowhereGetOneMoreTryThenTheRulesReason() }
 await runTest("LensPickerTests.testWithoutAServerTheRulesPick") { try await LensPickerTests().testWithoutAServerTheRulesPick() }
 await runTest("LensPickerTests.testAServerWithoutSchemaSupportIsAskedInWords") { try await LensPickerTests().testAServerWithoutSchemaSupportIsAskedInWords() }
+await runTest("SkyCalcTests.testSunriseSunsetAndGoldenHoursMatchTheAlmanac") { SkyCalcTests().testSunriseSunsetAndGoldenHoursMatchTheAlmanac() }
+await runTest("SkyCalcTests.testTheNightSkyMatchesTheAlmanac") { SkyCalcTests().testTheNightSkyMatchesTheAlmanac() }
+await runTest("SkyCalcTests.testPolarNightAndMidnightSun") { SkyCalcTests().testPolarNightAndMidnightSun() }
+await runTest("SkyCalcTests.testCompassDaysAndClock") { SkyCalcTests().testCompassDaysAndClock() }
+await runTest("ShootPlaceTests.testCoordinatesAreRead") { ShootPlaceTests().testCoordinatesAreRead() }
+await runTest("ShootPlaceTests.testRecentPlacesKeepTwentyNewestFirst") { try ShootPlaceTests().testRecentPlacesKeepTwentyNewestFirst() }
+await runTest("ShootPlaceTests.testLookupOrder") { await ShootPlaceTests().testLookupOrder() }
+await runTest("ShootWeatherTests.testTheRequestAndTheSavedReply") { try await ShootWeatherTests().testTheRequestAndTheSavedReply() }
+await runTest("ShootWeatherTests.testRangeUnitsAndMarks") { try ShootWeatherTests().testRangeUnitsAndMarks() }
+await runTest("StarLimitTests.testRulesAndBodies") { StarLimitTests().testRulesAndBodies() }
+await runTest("StarLimitTests.testEachLensInTheBag") { try StarLimitTests().testEachLensInTheBag() }
+await runTest("ShootPlanWriterTests.testTheFactsHoldEveryCard") { ShootPlanWriterTests().testTheFactsHoldEveryCard() }
+await runTest("ShootPlanWriterTests.testNumbersAreCheckedAsWritten") { ShootPlanWriterTests().testNumbersAreCheckedAsWritten() }
+await runTest("ShootPlanWriterTests.testAGoodPlanIsUsed") { try await ShootPlanWriterTests().testAGoodPlanIsUsed() }
+await runTest("ShootPlanWriterTests.testOneMadeUpSentenceIsDroppedTwoGetAnotherTry") { await ShootPlanWriterTests().testOneMadeUpSentenceIsDroppedTwoGetAnotherTry() }
+await runTest("ShootPlanWriterTests.testWithoutAServerTheTemplateWrites") { await ShootPlanWriterTests().testWithoutAServerTheTemplateWrites() }
+await runTest("ShootPlanWriterTests.testAServerWithoutSchemaSupportIsAskedInWords") { await ShootPlanWriterTests().testAServerWithoutSchemaSupportIsAskedInWords() }
 
 let failures = TestLog.shared.failureCount
 print(failures == 0 ? "All \(TestLog.shared.testCount) tests passed" : "\(failures) checks failed")

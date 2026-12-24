@@ -16,6 +16,7 @@ macOS 14 Sonoma or later · Apple silicon, with a universal beta for Intel Macs 
 | | [Photo Review](#photo-review) | Reviews any photo on your Mac, RAW included, with a few sentences and up to five tips for the next shot, using the settings in the file. |
 | | [Settings Check](#settings-check) | Reads the camera's settings before you shoot and checks them against what you're about to shoot, with the manual's steps for each change. |
 | | [Lens Pick](#lens-pick) | Picks the best lens from the lenses you own for the shot you're about to take, with a runner-up and an aperture to start from. Works with or without a camera connected. |
+| | [Shoot Plan](#shoot-plan) | Type a place and pick a date: sunrise, sunset, golden and blue hours, the moon, full darkness and the Milky Way, the hourly weather, the lens from your bag, star limits for Astro, and a short plan in words, all in the place's own time. |
 | | [Photo types and guides](#photo-types-and-guides) | Ten kinds of photography, from Astro to Studio, each with a guide that tells the AI what matters in that kind of photo. |
 | **Camera Report** | [Test reports](#camera-report) | Turns PentaxUtility's Hot Pixel, AF Fine-Tune, Lens Test, Star Focus and Camera Health results into a verdict, charts and a short summary in plain words. |
 | **Manual Helper** | [Ask the manual](#manual-helper) | Answers a question about a setting or a menu from the camera's own manual, cites the page, and shows your camera's current value. |
@@ -23,7 +24,7 @@ macOS 14 Sonoma or later · Apple silicon, with a universal beta for Intel Macs 
 
 The AI never decides on its own what happens to the camera. Nothing on the camera changes unless you press **Apply**, pick a value or press a focus button, and the shutter fires only when you press **Take Picture**. Every number the AI writes is checked against the numbers it was given, and the app still shows its readings and test results when no AI server is set up.
 
-PentaxAI has been used day to day with a K-1. It reads the same cameras PentaxUtility connects to over USB; the KP and K-3 Mark III read fewer camera settings than the K-1 and K-1 Mark II for now. The current version is 0.11, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+PentaxAI has been used day to day with a K-1. It reads the same cameras PentaxUtility connects to over USB; the KP and K-3 Mark III read fewer camera settings than the K-1 and K-1 Mark II for now. The current version is 0.12, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## PentaxUtility and PentaxAI
 
@@ -32,7 +33,7 @@ The two apps share one camera engine and are meant to sit side by side.
 | | PentaxUtility | PentaxAI |
 | --- | --- | --- |
 | **What it is** | Twelve camera tools: tethering, live view, focus, film scanning, Pixel Shift and camera and lens tests | A coach and explainer built on those tools |
-| **Internet** | Never connects to the internet | Talks to the AI server you set up, and downloads manuals and a search model only when you ask |
+| **Internet** | Never connects to the internet | Talks to the AI server you set up, downloads manuals and a search model only when you ask, and looks up a place and its weather only when you press Plan the Shoot |
 | **Results** | Measures: numbers, maps and charts from pixels and EXIF | Explains: tips, reviews and summaries in plain words, checked against those numbers |
 | **Test data** | Runs the tests and keeps their history on your Mac | Reads that history; it never changes it |
 | **Without an AI server** | Everything works | Readings, badges, camera controls, test results and manual page search still work; tips, reviews and summaries need the server |
@@ -100,7 +101,7 @@ For manual search by meaning, open **Settings > Manuals** and press **Download**
 
 ## AI Coach
 
-The AI Coach has four tabs in the toolbar: **Live View**, **Photo Review**, **Settings Check** and **Lens Pick**. All four share the same rows of [photo types](#photo-types-and-guides).
+The AI Coach has five tabs in the toolbar: **Live View**, **Photo Review**, **Settings Check**, **Lens Pick** and **Shoot Plan**. All five share the same rows of [photo types](#photo-types-and-guides).
 
 ### Live View
 
@@ -157,9 +158,26 @@ For choosing the lens before you go out or before you shoot. Pick what you're ab
 - **Pick Again** asks once more, after you change the photo type, the format or the words. The line under the cards says which AI model picked, or that the rules did, and how long it took.
 - **Only your lenses.** The AI may only answer with your lenses' ids, and its answer is checked when it arrives. With no AI server, or when the AI's answer doesn't pass the checks, a simple rule for each photo type picks instead, and the card says so.
 
+### Shoot Plan
+
+![Shoot Plan for a landscape at Mori Headlands Trail in Pacifica on December 24, with the plan in words, then the Light card with blue and golden hours, sunrise and sunset, and the Night sky card with full darkness, a 97% full moon and the Milky Way core below 10°](docs/screenshots/shoot-plan.png)
+
+For planning a shoot before you go: when to be there, what the sky does, and which lens to bring. Type a place by name ("Point Reyes Lighthouse") or as coordinates ("37.87, -122.26"), pick a date and what you'll shoot, and press **Plan the Shoot**. Every time is in the place's own time zone, so a trip to another state reads in local time.
+
+- **Light:** sunrise and sunset with the sun's compass direction, and the morning and evening golden hours (the sun from 4° below the horizon to 6° above) and blue hours (6° to 4° below).
+- **Night sky:** the moon's phase and how much of it is lit, moonrise and moonset, full darkness (the sun 18° below the horizon), the dark hours with the moon down, and when the Milky Way's core is more than 10° up while it's dark, with how high it climbs and which way to point.
+- **Weather:** the hourly forecast from [Open-Meteo](https://open-meteo.com/) for that day and the morning after: cloud (all, and low, mid and high), the chance of rain, wind and temperature, with a good, fair or poor mark per hour for the kind of photo (Astro wants a clear sky, Macro a still day). It reaches 16 days ahead. **Get weather** (on unless you turn it off) skips it, so the page stays offline. Temperatures and wind follow your Mac's region (°F and mph in the US).
+- **Lens:** [Lens Pick](#lens-pick)'s choice and runner-up from your bag for the photo type, teleconverters and the M42 adapter included.
+- **Star limits** (Astro only): the longest exposure before stars trail for each lens in your bag at its widest, by the NPF rule with the connected body's pixel size (K-1 about 4.9 µm, KP 3.9, K-3 Mark III 3.8), or by the 500 rule with no camera. A note says what Astrotracer needs on your body: the K-1 has GPS built in, the KP and K-3 Mark III need the O-GPS1 or O-GPS2 unit (Type 2 tracking is K-3 Mark III with the O-GPS2). Nothing on the camera changes.
+- **The plan** in a few sentences: when to arrive, where to point, what to bring and what the weather may change. The AI may only use the times and numbers the page worked out; a sentence with any other number is left out, and the card says so. With no AI server, the plan is written from the numbers by a template.
+- **Recent places.** Each place found is remembered with its coordinates and time zone (the last 20, under **Recent**), so planning for it again needs no lookup and works offline. Plans themselves aren't saved. A new place needs the internet once; offline, typed coordinates still work, with the time zone guessed from the longitude (the page says so).
+- **Not this place?** When Apple's map search finds several matches, the others are a click away.
+
+The sun, moon and Milky Way are worked out on your Mac from published formulas (NOAA's solar calculator and Meeus's *Astronomical Algorithms*); their times are within a minute or two of almanac times, plenty for planning.
+
 ### Photo types and guides
 
-Live View, Photo Review, Settings Check and Lens Pick share two rows of photo types: General (My own words in Settings Check), Landscape, Astro, Macro and Portrait, then Sports, Street, B&W, Wildlife and Studio.
+Live View, Photo Review, Settings Check, Lens Pick and Shoot Plan share two rows of photo types: General (My own words in Settings Check), Landscape, Astro, Macro and Portrait, then Sports, Street, B&W, Wildlife and Studio.
 
 Each type has a guide, a plain text file in `Resources/Guides` that goes to the AI with every tip and review of that kind. It says what a photographer of that kind looks for and in what order (Astro: focus on the stars first, and a black sky is normal; Sports: shutter speed and tracking focus first; B&W: tone and contrast, never white balance), and what Live View should and shouldn't coach.
 
@@ -213,17 +231,20 @@ Your lenses are kept in `~/Library/Application Support/PentaxAI/Lenses.json`.
 
 ## What leaves your Mac
 
-PentaxAI talks to three places, and only these:
+PentaxAI talks to five places, and only these:
 
 - **Your AI server**, for tips, reviews, summaries and answers. It gets what each feature needs and nothing more:
   - **Live View:** the frame (720 × 480, re-encoded so it carries no metadata), the readings, the camera model, its settings, the photo type, your notes and the coach's last few tips on the same view.
   - **Photo Review:** a resized, re-encoded copy of the photo, its readings, the settings from its file (but not its date or file name), the photo type and your notes.
   - **Settings Check:** the camera model, its settings and what you typed about the shot.
   - **Lens Pick:** the camera model (or the format you picked), the names and details of the lenses you marked, which one is on the camera, the photo type and what you typed about the shot.
+  - **Shoot Plan:** what Lens Pick sends, and the place's name, the date and the times, moon, weather and star limits the page worked out.
   - **Test reports:** the test's numbers, the camera's model name (or the nickname you gave it in PentaxUtility) and the lens name.
   - **Manual Helper:** your question, the camera model and settings, and the few manual excerpts that matched, with a picture of up to two pages when they're mostly diagrams.
 - **Ricoh's site**, only when you download a manual. Only https links on Ricoh's own sites are fetched.
 - **Hugging Face**, only when you download the search model, at a fixed version, checked before it's kept.
+- **Apple's map search**, only when you press Plan the Shoot for a place that isn't under Recent: the place name you typed (or the coordinates you typed, to find their time zone).
+- **Open-Meteo**, only when you press Plan the Shoot with Get weather on: the place's coordinates, its time zone and the dates. No photos, lens list or camera details go to Apple or Open-Meteo.
 
 A serial number, a file name or a note from the health log is never sent. The manuals' text and your questions are searched on your Mac. The coach's sessions, saved reviews and their ratings stay in `~/Library/Application Support/PentaxAI/`, your photos stay in the capture folder, and logs go to `~/Library/Logs/PentaxAI/` (Camera > Show Log Files).
 
@@ -257,4 +278,5 @@ PentaxAI is free software under the GNU GPL version 3 (see [LICENSE](LICENSE)), 
 - The lens names come from ExifTool's Pentax lens list (copyright Phil Harvey, free software under the same terms as Perl, used here under the GPL).
 - The K-1's status block map follows pktriggercord's notes (LGPL 3).
 - The search model, [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) by BAAI (MIT licence), isn't part of the app or this repository; the app downloads it from Hugging Face when you ask.
+- Shoot Plan's weather comes from [Open-Meteo](https://open-meteo.com/), whose data is free for non-commercial use under [CC BY 4.0](https://open-meteo.com/en/licence); the Weather card credits it with a link. Place names are found with Apple's MapKit, part of macOS.
 - Camera manuals are Ricoh's, downloaded from Ricoh's site to your Mac and never included here.

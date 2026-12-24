@@ -49,12 +49,13 @@ final class AppModel: ObservableObject {
         static let features: [Section] = [.aiCoach, .cameraReport, .manualHelper]
     }
 
-    /// The tabs under AI Coach, picked in the toolbar. Settings Check and
-    /// Lens Pick come last: they're used before a shoot, not during it.
+    /// The tabs under AI Coach, picked in the toolbar. Settings Check, Lens
+    /// Pick and Shoot Plan come last: they're used before a shoot, not
+    /// during it.
     enum CoachPage: String, CaseIterable, Identifiable {
         // "coach" is the live view coach's raw value from 0.6, kept so the
         // tab remembered then still opens.
-        case liveView = "coach", photoReview, settingsCheck, lensPick
+        case liveView = "coach", photoReview, settingsCheck, lensPick, shootPlan
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -62,6 +63,7 @@ final class AppModel: ObservableObject {
             case .photoReview: return "Photo Review"
             case .settingsCheck: return "Settings Check"
             case .lensPick: return "Lens Pick"
+            case .shootPlan: return "Shoot Plan"
             }
         }
     }
@@ -136,6 +138,7 @@ final class AppModel: ObservableObject {
     /// Your lenses (Settings > Lenses) and the lens on the camera.
     let lenses: LensLibraryModel
     let lensPick: LensPickModel
+    let shootPlan: ShootPlanModel
     /// Where Take Picture saves photos. Photo Review opens it unless you
     /// pick another folder there.
     @Published private(set) var captureFolder: URL
@@ -179,6 +182,7 @@ final class AppModel: ObservableObject {
                                        captureFolder: capture)
         lenses = LensLibraryModel(helper: manualHelper, link: link, captureFolder: capture)
         lensPick = LensPickModel(lenses: lenses, settings: settings, link: link)
+        shootPlan = ShootPlanModel(lenses: lenses, settings: settings, link: link)
 
         link.onSideShot = { [weak self] kind, url in
             guard let self else { return }

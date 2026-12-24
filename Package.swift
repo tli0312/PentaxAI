@@ -71,8 +71,10 @@ let package = Package(
         // from a photo's file, the previews inside a RAW file, its prompt,
         // checks and saved reviews; and the pre-filter (sharpness against
         // recent frames, eyes from Vision's face landmarks, which findings
-        // Settings Check can apply). No camera or AppKit, so it is tested
-        // with made-up frames, made-up files and a fake server.
+        // Settings Check can apply); and Shoot Plan's sums (sun, moon and the
+        // Milky Way's core, star limits), its weather call and its prompt.
+        // No camera or AppKit, so it is tested with made-up frames, made-up
+        // files, saved weather replies and a fake server.
         .target(
             name: "Coach",
             dependencies: [
@@ -85,7 +87,8 @@ let package = Package(
             ]
         ),
 
-        // The app: SwiftUI window, settings, Keychain and the camera.
+        // The app: SwiftUI window, settings, Keychain and the camera, and
+        // Shoot Plan's place lookup on Apple's map search (MapKit).
         .executableTarget(
             name: "PentaxAI",
             dependencies: [
@@ -100,6 +103,8 @@ let package = Package(
             ],
             linkerSettings: [
                 .linkedFramework("AppKit"),
+                .linkedFramework("CoreLocation"),
+                .linkedFramework("MapKit"),
                 .linkedFramework("PDFKit"),
                 .linkedFramework("Security"),
                 .linkedFramework("SwiftUI"),
