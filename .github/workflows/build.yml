@@ -54,6 +54,10 @@ jobs:
         run: |
           bash scripts/make-dmg.sh both
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" -c "Print :PentaxAIBuildCommit" build/PentaxAI.app/Contents/Info.plist
+          # The icon opens with macOS's own tool and has every size.
+          iconutil -c iconset build/PentaxAI.app/Contents/Resources/AppIcon.icns -o "$RUNNER_TEMP/AppIcon.iconset"
+          ls "$RUNNER_TEMP/AppIcon.iconset"
+          test "$(ls "$RUNNER_TEMP/AppIcon.iconset" | wc -l)" -eq 10
           ls -l build/*.dmg
           shasum -a 256 build/*.dmg | tee build/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
