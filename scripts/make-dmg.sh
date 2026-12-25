@@ -125,6 +125,7 @@ make_one() {
     inside="$(lipo -archs "$MNT/$APP_NAME.app/Contents/MacOS/$APP_NAME")"
     codesign --verify --strict "$MNT/$APP_NAME.app"
     [[ -f "$MNT/Licenses/PentaxAI-LICENSE.txt" ]] || { echo "error: no Licenses folder on the DMG" >&2; exit 1; }
+    [[ -f "$MNT/$APP_NAME.app/Contents/Resources/AppIcon.icns" ]] || { echo "error: the app on the DMG has no icon" >&2; exit 1; }
     hdiutil detach -quiet "$MNT"
     rmdir "$MNT"
     MNT=""

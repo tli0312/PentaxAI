@@ -42,6 +42,10 @@ Notes for working on the code. The [README](../README.md) covers building and ru
   for the plan in words (`ShootPlan.swift`).
 - `Resources/Guides`: the coach's guide for each kind of photography, plain
   text that `scripts/build-app.sh` copies into the app.
+- `Resources/Icon/AppIcon.svg`: the app icon's source. After changing it, run
+  `python3 scripts/make-icon.py` (needs `python3 -m pip install cairosvg`) to
+  remake `Resources/AppIcon.icns`, which `scripts/build-app.sh` copies into
+  the app.
 - `Sources/PentaxAI`: the app: window, settings, Keychain, camera link,
   sidebar's four sections (AI Coach with Live View, horizon from Vision,
   Photo Review, Settings Check, Lens Pick and Shoot Plan; Camera Report;

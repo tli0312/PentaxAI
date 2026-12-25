@@ -2,6 +2,13 @@
 
 What changed in each version of PentaxAI, newest first. The [README](README.md) describes the app as it is now.
 
+## Next
+
+- **An app icon.** PentaxAI has its own icon in the Dock, Finder and
+  Launchpad: white aperture blades and a spark on a golden hour sky. Its
+  source is `Resources/Icon/AppIcon.svg`; `scripts/make-icon.py` makes
+  `Resources/AppIcon.icns` from it, and both DMGs carry it.
+
 ## 0.12
 
 - **Shoot Plan in AI Coach.** A fifth tab after Lens Pick, with the same ten

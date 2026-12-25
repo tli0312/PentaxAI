@@ -113,6 +113,12 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     echo "==> Version $(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist") (build $build_number, $build_commit)"
 fi
 
+# The app icon for the Dock and Finder. Made from Resources/Icon/AppIcon.svg
+# by scripts/make-icon.py; Info.plist names it (CFBundleIconFile).
+echo "==> Adding the app icon"
+[[ -f Resources/AppIcon.icns ]] || { echo "error: Resources/AppIcon.icns is missing; run python3 scripts/make-icon.py" >&2; exit 1; }
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+
 # The coach's guides, one plain text file for each kind of photography.
 # Your own edited copies live in ~/Library/Application Support/PentaxAI/Guides
 # and are used instead.
